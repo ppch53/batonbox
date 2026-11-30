@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "batonbox",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-12",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/d/*", "/mcp", "/agent/*", "/.well-known/oauth-*"]
+  },
+  "kv_namespaces": [{"binding":"OAUTH_KV","id":"REPLACE_WITH_OAUTH_KV_ID"}],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "batonbox-files" }
+  ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "batonbox-meta", "database_id": "REPLACE_WITH_D1_DATABASE_ID", "migrations_dir": "migrations" }
+  ],
+  "vars": {
+    "PUBLIC_BASE_URL": "",
+    "GOOGLE_CLIENT_ID": "",
+    "ALLOWED_EMAILS": "",
+    "MAX_FILE_BYTES": "1073741824",
+    "DEFAULT_TTL_SECONDS": "604800",
+    "EXPIRED_RETENTION_SECONDS": "86400"
+  },
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

@@ -1,0 +1,70 @@
+{
+  "name": "batonbox",
+  "version": "2.2.1",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ppch53/batonbox"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:agent-ui": "node test/agent-browser.mjs",
+    "test:canonical-ui": "node test/canonical-links-browser.mjs",
+    "test:clipboard-ui": "node test/clipboard-browser.mjs",
+    "test:history-ui": "node test/handoff-history-browser.mjs",
+    "test:passkey-ui": "node test/passkey-browser.mjs",
+    "check": "for f in src/*.js sdk/*.js public/*.js test/*.js test/*.mjs; do node --check \"$f\" || exit 1; done",
+    "dev": "wrangler dev",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "docs:screenshots": "node test/readme-screenshots.mjs"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@simplewebauthn/server": "14.1.0"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261118.0-beta",
+    "playwright-core": "1.64.1",
+    "wrangler": "4.156.2"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SESSION_SECRET": {
+        "description": "至少 32 个字符的随机值，用于签名登录会话。可用 `openssl rand -hex 32` 生成。"
+      },
+      "SETUP_TOKEN": {
+        "description": "至少 16 个字符。首次打开站点时用它创建管理员通行密钥，丢失通行密钥时用它恢复。"
+      },
+      "FILES": {
+        "description": "存放文件内容的 R2 桶 / R2 bucket for file contents"
+      },
+      "DB": {
+        "description": "存放文件元数据与账号记录的 D1 数据库 / D1 database for metadata"
+      },
+      "OAUTH_KV": {
+        "description": "Agent（MCP）OAuth 授权记录 / KV namespace for Agent OAuth grants"
+      },
+      "PUBLIC_BASE_URL": {
+        "description": "可选：对外规范地址（如自定义域名 https://files.example.com）；留空使用请求来源域名"
+      },
+      "GOOGLE_CLIENT_ID": {
+        "description": "可选：启用 Google 登录。还需 `wrangler secret put GOOGLE_CLIENT_SECRET` 和 ALLOWED_EMAILS；不配置则使用通行密钥登录"
+      },
+      "ALLOWED_EMAILS": {
+        "description": "可选：允许管理文件的 Google 邮箱，多个用英文逗号分隔"
+      },
+      "MAX_FILE_BYTES": {
+        "description": "单文件大小上限（字节），默认 1 GiB"
+      },
+      "DEFAULT_TTL_SECONDS": {
+        "description": "文件默认有效期（秒），默认 7 天"
+      },
+      "EXPIRED_RETENTION_SECONDS": {
+        "description": "过期或次数用完后保留供恢复的时间（秒），默认 24 小时"
+      }
+    }
+  }
+}

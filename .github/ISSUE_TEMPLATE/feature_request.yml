@@ -1,0 +1,29 @@
+name: 功能建议 / Feature request
+description: Suggest an improvement / 提出改进建议
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题 / Problem
+      description: 这个需求解决什么实际问题？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案 / Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案 / Alternatives
+  - type: checkboxes
+    id: non-goals
+    attributes:
+      label: 项目边界 / Non-goals
+      options:
+        - label: 我已阅读 README 的项目边界（Non-goals）/ I read the Non-goals in README
+          required: true

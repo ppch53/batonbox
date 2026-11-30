@@ -1,0 +1,70 @@
+name: Bug 报告 / Bug report
+description: Report a reproducible problem / 报告可复现的问题
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: textarea
+    id: version
+    attributes:
+      label: Batonbox 版本 / Version
+      description: 部署的 commit、tag 或版本号 / deployed commit, tag, or version
+      placeholder: main @ abc1234
+    validations:
+      required: true
+  - type: input
+    id: wrangler
+    attributes:
+      label: Wrangler 版本 / Wrangler version
+      description: 运行 `npx wrangler --version` 的结果
+      placeholder: 4.x.x
+  - type: dropdown
+    id: deploy-method
+    attributes:
+      label: 部署方式 / Deploy method
+      options:
+        - Deploy to Cloudflare button
+        - Manual wrangler / 手动 wrangler
+        - Workers Builds
+        - Other / 其他
+    validations:
+      required: true
+  - type: input
+    id: domain
+    attributes:
+      label: 自定义域名与 PUBLIC_BASE_URL / Custom domain
+      description: 是否绑定自定义域名？PUBLIC_BASE_URL 是否已设置？不要填写真实域名。
+      placeholder: 是，均已设置 / 否，使用 workers.dev
+  - type: input
+    id: login
+    attributes:
+      label: 登录方式 / Login method
+      placeholder: Passkey / Google / 青春版账号 / 未登录
+  - type: input
+    id: client
+    attributes:
+      label: 客户端 / Client
+      description: 浏览器名称和版本，或 MCP 客户端名称和版本 / browser or MCP client + version
+      placeholder: Chrome 131 / Claude Code x.y
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为 / Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为与日志 / Actual behavior and logs
+      description: 包含错误信息、浏览器控制台或 Worker 日志 / include errors and relevant logs
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: "**注意 / Note:** 提交前请移除真实域名、邮箱、令牌、Cookie、文件链接和个人内容 / Redact domains, emails, tokens, cookies, file links, and personal content."

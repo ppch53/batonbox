@@ -1,0 +1,289 @@
+/* Shared workspace navigation & DesignBookmark-inspired tactile motion primitives. */
+
+.workspace-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--fill-1, rgba(23, 24, 26, 0.04));
+}
+
+.workspace-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary, var(--muted, #5c5b56));
+  text-decoration: none;
+  transition: background 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspace-nav a:hover,
+.workspace-nav a:focus-visible {
+  color: var(--text-primary, var(--text, #17181a));
+  background: var(--fill-2, rgba(23, 24, 26, 0.07));
+  text-decoration: none;
+}
+
+.workspace-nav a:active {
+  transform: scale(0.96);
+}
+
+button.logout-confirm {
+  background: var(--danger, #dc2626);
+  color: #fff;
+  border: 0;
+}
+
+button.logout-confirm:hover {
+  filter: brightness(0.92);
+}
+
+/* Shared spring-driven stretchy pill (Tab Pill / Segmented Control) */
+.spring-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  background: var(--inverse, #0e0f11);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+  will-change: transform, width;
+}
+
+/* Shared Morph Copy Button (Copy -> Copied spring morph) */
+.morph-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.morph-copy-btn .cp-ic {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  display: inline-block;
+}
+
+.morph-copy-btn .cp-ic svg {
+  position: absolute;
+  inset: 0;
+  width: 15px;
+  height: 15px;
+  display: block;
+  will-change: transform, opacity;
+}
+
+.morph-copy-btn .cp-i-ok {
+  color: var(--green-text, #15803d);
+  opacity: 0;
+}
+
+.morph-copy-btn .cp-roll {
+  position: relative;
+  height: 18px;
+  overflow: hidden;
+  display: inline-block;
+  text-align: left;
+  will-change: width;
+}
+
+.morph-copy-btn .cp-w {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.morph-copy-btn .cp-w b {
+  display: block;
+  height: 18px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.morph-copy-btn .cp-w b + b {
+  color: var(--green-text, #15803d);
+}
+
+.btn-primary.morph-copy-btn .cp-i-ok,
+.btn-primary.morph-copy-btn .cp-w b + b {
+  color: var(--green, #34d17a);
+}
+
+/* Shared Morph Tooltip (DesignBookmark Morph Tooltip) */
+.morph-bar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--fill-1, rgba(23, 24, 26, 0.04));
+}
+
+.morph-bar > button,
+.morph-bar > details > summary {
+  position: relative;
+  z-index: 1;
+}
+
+.morph-hl {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  background: var(--fill-2, rgba(23, 24, 26, 0.07));
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width, opacity;
+}
+
+.morph-tip {
+  position: absolute;
+  left: 0;
+  height: 30px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--inverse, #0e0f11);
+  color: var(--on-inverse, #f4f3f1);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+  will-change: transform, width, opacity;
+}
+
+.morph-tip-bottom > .morph-tip {
+  top: calc(100% + 10px);
+  transform-origin: 50% -30%;
+}
+
+.morph-tip-top > .morph-tip {
+  bottom: calc(100% + 10px);
+  transform-origin: 50% 130%;
+}
+
+.morph-lab {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+
+.morph-lab kbd {
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--on-inverse, #fff) 14%, transparent);
+}
+
+.morph-tail {
+  position: absolute;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+  background: var(--inverse, #0e0f11);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 59;
+  will-change: transform, opacity;
+}
+
+.morph-tip-bottom > .morph-tail {
+  top: calc(100% + 6px);
+}
+
+.morph-tip-top > .morph-tail {
+  bottom: calc(100% + 6px);
+}
+
+main.app-shell,
+main.agent-shell {
+  overflow-x: clip;
+}
+
+main.agent-shell {
+  animation: 240ms cubic-bezier(0.22, 1, 0.36, 1) both r2PageFadeIn;
+}
+
+@keyframes r2PageFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes springPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes springSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes springIslandIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spring-pill,
+  .morph-hl,
+  .morph-tip,
+  .morph-tail,
+  .morph-lab {
+    transition: none !important;
+  }
+  * {
+    animation-duration: 0.01ms !important;
+  }
+}

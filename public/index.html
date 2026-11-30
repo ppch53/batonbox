@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="上传文件，一键分享直链。">
+  <meta name="color-scheme" content="light dark">
+  <title>Batonbox</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./index.css">
+  <link rel="stylesheet" href="/workspace-nav.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <svg class="brand-mark" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 13v5m-2.5-2.5L12 13l2.5 2.5"/></svg>
+        <h1>Batonbox</h1>
+      </div>
+      <div id="workspace-navigation"></div>
+      <div class="topbar-actions">
+        <button type="button" id="btn-google-login-top" class="btn btn-secondary">登录</button>
+        <details id="user-profile-chip" class="header-menu" style="display:none">
+          <summary aria-label="账户菜单"><span id="user-avatar-initial" class="user-avatar"></span><span id="user-display-name"></span><span class="chevron" aria-hidden="true"></span></summary>
+          <div class="header-menu-panel">
+            <div class="account-menu-heading"><span class="menu-eyebrow">当前账号</span><span id="user-display-email" class="account-email"></span></div>
+            <a href="/agent/grants" id="menu-agent-grants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7Z"/><path d="m9 12 2 2 4-4"/></svg><span>Agent 授权管理</span><svg class="menu-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+            <button type="button" id="btn-accounts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6m-3-3h6"/></svg><span>青春版账号</span></button>
+            <button type="button" id="btn-passkeys"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9-9M17 5l2.5 2.5M14.5 7.5 17 10"/></svg><span>通行密钥</span></button>
+            <div class="menu-divider"></div>
+            <button type="button" id="btn-revoke-sessions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4m6-12 4 4-4 4m-6-4h10"/><path d="m3 3 18 18"/></svg><span>退出所有设备</span></button>
+            <button type="button" id="btn-google-logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4m6-12 4 4-4 4m-6-4h10"/></svg><span>退出登录</span></button>
+          </div>
+        </details>
+        <div id="topbar-tools" class="topbar-tools">
+          <button type="button" id="btn-theme-toggle" class="icon-btn" aria-label="切换深浅色主题">
+            <svg id="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+            <svg id="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:none" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+          </button>
+          <details class="header-menu" id="site-menu">
+            <summary class="icon-btn" id="site-menu-trigger" aria-label="站点菜单"><span aria-hidden="true">⋯</span></summary>
+            <div class="header-menu-panel">
+              <button type="button" id="btn-open-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><span>使用说明</span></button>
+              <button type="button" id="btn-purge-expired" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg><span>清理失效文件</span></button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <div class="service-message" id="service-message" role="alert" hidden><span></span><button type="button" id="btn-service-retry" class="btn btn-secondary">重试</button></div>
+
+    <section class="composer-section" id="upload" tabindex="-1" aria-label="上传文件">
+      <div class="dropzone" id="upload-dropzone" role="button" tabindex="0" aria-label="拖拽或点击上传">
+        <input type="file" id="file-input-hidden" multiple hidden>
+        <div class="drop-core" aria-hidden="true">
+          <div class="drop-green"></div>
+          <svg class="drop-ring" viewBox="0 0 68 68">
+            <circle class="drop-trk" cx="34" cy="34" r="30" fill="none" stroke-width="3.5"/>
+            <circle class="drop-arc" cx="34" cy="34" r="30" fill="none" stroke-width="3.5"/>
+          </svg>
+          <span class="drop-ic drop-up">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          </span>
+          <span class="drop-ic drop-pct">0</span>
+          <span class="drop-ic drop-ok">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path class="drop-tick" d="M5 13l4 4L19 7"/></svg>
+          </span>
+        </div>
+        <div class="drop-copy">
+          <div class="drop-line drop-line-title"><span>拖拽、点击或粘贴</span></div>
+          <div class="drop-line drop-line-sub"><span></span></div>
+        </div>
+      </div>
+      <div class="composer-footer">
+        <details class="upload-options" id="upload-settings">
+          <summary aria-label="上传设置"><span id="upload-policy-summary">7 天 · 不限次</span><span class="chevron" aria-hidden="true"></span></summary>
+          <div class="upload-options-panel">
+            <div class="control-block">
+              <span class="control-label">有效期</span>
+              <div class="option-grid" role="group" aria-label="有效期">
+                <button type="button" class="ttl-pill" data-ttl-hours="1">1 小时</button>
+                <button type="button" class="ttl-pill" data-ttl-hours="24">24 小时</button>
+                <button type="button" class="ttl-pill active" data-ttl-hours="168" aria-pressed="true">7 天</button>
+                <button type="button" class="ttl-pill" data-ttl-hours="720">30 天</button>
+                <button type="button" class="ttl-pill" data-ttl-hours="0">长期</button>
+                <button type="button" class="ttl-pill" data-ttl-hours="custom">自定义</button>
+              </div>
+              <div class="custom-ttl-row" id="custom-ttl-wrapper"><input type="datetime-local" id="custom-upload-expiry-input" class="input-field" aria-label="自定义到期时间"></div>
+            </div>
+            <div class="control-block">
+              <span class="control-label">下载次数</span>
+              <div class="option-grid" role="group" aria-label="下载次数">
+                <button type="button" class="ttl-pill active" data-max-dl="0" aria-pressed="true">不限</button>
+                <button type="button" class="ttl-pill" data-max-dl="1">1 次</button>
+                <button type="button" class="ttl-pill" data-max-dl="5">5 次</button>
+                <button type="button" class="ttl-pill" data-max-dl="10">10 次</button>
+                <button type="button" class="ttl-pill" data-max-dl="50">50 次</button>
+                <button type="button" class="ttl-pill" data-max-dl="custom">自定义</button>
+              </div>
+              <div class="custom-ttl-row" id="custom-limit-wrapper"><input type="number" min="1" max="1000000" id="custom-upload-limit-input" class="input-field" placeholder="输入次数" aria-label="自定义下载次数"></div>
+            </div>
+            <input type="text" id="upload-prefix-input" class="input-field" placeholder="分组（可选）" aria-label="文件分组" maxlength="160" list="folder-options" autocomplete="off">
+            <datalist id="folder-options"></datalist>
+            <input type="password" id="upload-password-input" class="input-field" placeholder="访问密码（留空则无需密码）" aria-label="访问密码" autocomplete="new-password" maxlength="128">
+          </div>
+        </details>
+        <div class="upload-buttons">
+          <button type="button" id="btn-clipboard-upload" class="btn btn-secondary" hidden>从剪贴板上传</button>
+          <button type="button" id="btn-trigger-upload" class="btn btn-primary">选择文件</button>
+        </div>
+      </div>
+      <div class="upload-progress-list" id="upload-progress-list" aria-live="polite"></div>
+    </section>
+
+    <section id="clipboard" class="home-clipboard" tabindex="-1" aria-labelledby="clipboard-title">
+      <div class="clipboard-heading">
+        <h2 id="clipboard-title">共享剪贴板</h2>
+        <button type="button" class="btn btn-ghost" id="clip-group" title="切换分组" aria-label="切换分组">未分组</button>
+      </div>
+      <div id="clip-body">
+        <textarea id="clipboard-text" aria-label="共享文本" rows="3" placeholder="输入或粘贴…" disabled></textarea>
+        <div class="clip-actions">
+          <button type="button" class="btn btn-primary" id="clip-copy" disabled>复制</button>
+          <button type="button" class="btn btn-secondary" id="clip-paste" disabled>粘贴</button>
+          <button type="button" class="btn btn-secondary" id="clip-save" disabled>保存</button>
+          <button type="button" class="btn btn-ghost" id="clip-clear" disabled>清空</button>
+        </div>
+        <div id="clip-conflict" hidden role="alert">
+          <strong>其他设备已更新</strong><pre></pre>
+          <button type="button" class="btn btn-secondary" id="clip-adopt">采用最新</button>
+          <button type="button" class="btn btn-secondary" id="clip-overwrite">覆盖</button>
+        </div>
+        <div class="clip-info"><span id="clip-state" role="status"></span><button type="button" class="btn btn-ghost" id="clip-refresh">刷新</button></div>
+      </div>
+      <button type="button" id="clip-login" class="btn btn-secondary" hidden>登录</button>
+    </section>
+
+    <section class="files-section" id="downloads" tabindex="-1" aria-label="下载文件">
+      <div class="files-heading">
+        <div class="files-heading-title"><input type="checkbox" id="checkbox-select-all" class="custom-checkbox" aria-label="全选本页文件" hidden><h2>文件</h2></div>
+        <p class="stats-line" id="quota-summary" hidden></p>
+      </div>
+      <div class="toolbar" id="file-toolbar">
+        <div class="filter-tabs" role="tablist" aria-label="文件状态">
+          <button type="button" class="filter-tab active" data-filter="all" id="tab-filter-all" role="tab" aria-selected="true">全部 <span id="count-all"></span></button>
+          <button type="button" class="filter-tab" data-filter="active" id="tab-filter-active" role="tab" aria-selected="false">有效 <span id="count-active"></span></button>
+          <button type="button" class="filter-tab" data-filter="soon" id="tab-filter-soon" role="tab" aria-selected="false">即将到期 <span id="count-soon"></span></button>
+          <button type="button" class="filter-tab" data-filter="permanent" id="tab-filter-permanent" role="tab" aria-selected="false">长期 <span id="count-permanent"></span></button>
+          <button type="button" class="filter-tab" data-filter="expired" id="tab-filter-expired" role="tab" aria-selected="false">已失效 <span id="count-expired"></span></button>
+        </div>
+        <div class="toolbar-right">
+          <input type="search" id="search-files-input" class="input-field search-input" placeholder="搜索" aria-label="搜索文件">
+          <select id="sort-files-select" class="sort-select" aria-label="排序"><option value="created_desc">最新</option><option value="expiry_asc">到期时间</option><option value="size_desc">大小</option><option value="downloads_desc">下载次数</option></select>
+        </div>
+      </div>
+      <div class="batch-bar" id="batch-action-bar" role="region" aria-label="批量操作">
+        <div class="batch-info"><span id="batch-selected-count"></span><button type="button" id="btn-batch-clear-selection" class="btn btn-ghost">取消</button></div>
+        <div class="batch-actions">
+          <button type="button" id="btn-batch-copy-links" class="btn btn-secondary">复制直链</button>
+          <button type="button" id="btn-batch-extend-1d" class="btn btn-secondary">+1 天</button>
+          <button type="button" id="btn-batch-extend-7d" class="btn btn-secondary">+7 天</button>
+          <button type="button" id="btn-batch-set-expiry" class="btn btn-secondary">设置</button>
+          <button type="button" id="btn-batch-delete" class="btn btn-danger-ghost">删除</button>
+        </div>
+      </div>
+      <div id="file-list-body" role="list" aria-live="polite"></div>
+      <nav id="file-pager" aria-label="文件分页" hidden><button class="btn" id="page-prev">上一页</button>
+        <span id="page-label"></span> <button class="btn" id="page-next">下一页</button></nav>
+    </section>
+  </main>
+
+  <div id="file-more-menu" class="file-menu" role="menu" hidden></div>
+
+  <div class="modal-backdrop" id="expiry-modal" role="dialog" aria-modal="true" aria-labelledby="expiry-modal-title">
+    <div class="modal-card">
+      <div class="modal-header"><div><h2 id="expiry-modal-title">分享设置</h2><p id="expiry-modal-subtitle" class="modal-subtitle"></p></div><button type="button" id="btn-close-expiry-modal" class="icon-btn" aria-label="关闭分享设置">×</button></div>
+      <div class="modal-body">
+        <div class="control-block"><span class="control-label">延期</span><div class="quick-actions"><button type="button" class="btn btn-secondary" data-quick-extend-hours="1">+1 小时</button><button type="button" class="btn btn-secondary" data-quick-extend-hours="24">+1 天</button><button type="button" class="btn btn-secondary" data-quick-extend-hours="168">+7 天</button><button type="button" class="btn btn-secondary" data-quick-extend-hours="720">+30 天</button></div></div>
+        <div class="control-block"><span class="control-label">有效期</span><div class="preset-grid" id="modal-preset-grid"><button type="button" class="preset-card-btn" data-set-hours="1">1 小时</button><button type="button" class="preset-card-btn" data-set-hours="24">24 小时</button><button type="button" class="preset-card-btn" data-set-hours="168">7 天</button><button type="button" class="preset-card-btn" data-set-hours="720">30 天</button><button type="button" class="preset-card-btn" data-set-hours="0">长期</button></div></div>
+        <div class="control-block"><label class="control-label" for="modal-custom-datetime">到期时间</label><input type="datetime-local" id="modal-custom-datetime" class="input-field"><p id="modal-expiry-result-preview" class="field-note"></p></div>
+        <div class="control-block"><div class="control-label-row"><label class="control-label" for="modal-max-downloads-input">下载上限</label><span id="modal-dl-current-readout" class="field-note"></span></div><input type="number" min="0" max="1000000" id="modal-max-downloads-input" class="input-field" placeholder="0 为不限"><div class="quick-actions"><button type="button" class="btn btn-ghost" data-add-dl-limit="1">+1 次</button><button type="button" class="btn btn-ghost" data-add-dl-limit="5">+5 次</button><button type="button" class="btn btn-ghost" data-add-dl-limit="20">+20 次</button><button type="button" class="btn btn-ghost" id="btn-modal-dl-unlimited">不限</button><button type="button" class="btn btn-ghost" id="btn-modal-dl-reset-used">清零</button></div></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" id="btn-cancel-expiry-modal">取消</button><button type="button" class="btn btn-primary" id="btn-save-expiry-modal">保存</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="modal-card">
+      <div class="modal-header"><h2 id="share-modal-title">分享链接</h2><button type="button" class="icon-btn" id="btn-close-share-modal" aria-label="关闭分享链接">×</button></div>
+      <div class="modal-body">
+        <p class="share-file-title" id="share-file-title"></p><p id="share-modal-subtitle" hidden></p><span id="share-file-mime" hidden></span>
+        <div class="share-metadata"><span id="share-file-size"></span><span id="share-file-dl-badge"></span><span id="share-file-expiry-badge"></span></div>
+        <p class="share-password-hint" id="share-password-hint" hidden>收件人需要输入访问密码</p>
+        <div class="control-block"><label class="control-label" for="share-input-direct">直链</label><div class="format-copy-row"><input readonly id="share-input-direct" class="input-field"><button type="button" class="btn btn-primary" data-copy-target="share-input-direct">复制</button></div></div>
+        <details class="share-formats"><summary>其他格式 <span class="chevron" aria-hidden="true"></span></summary><div class="control-block"><label for="share-input-markdown" class="control-label">Markdown</label><div class="format-copy-row"><input readonly id="share-input-markdown" class="input-field"><button type="button" class="btn btn-secondary" data-copy-target="share-input-markdown">复制</button></div></div><div class="control-block"><label for="share-input-curl" class="control-label">cURL</label><div class="format-copy-row"><input readonly id="share-input-curl" class="input-field"><button type="button" class="btn btn-secondary" data-copy-target="share-input-curl">复制</button></div></div></details>
+        <div class="quick-actions"><button type="button" class="btn btn-secondary" id="btn-modal-direct-download">下载</button><button type="button" class="btn btn-ghost" id="btn-modal-quick-extend">+7 天</button></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" id="btn-done-share-modal">完成</button></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card">
+      <div class="modal-header"><h2 id="settings-modal-title">使用说明</h2><button type="button" class="icon-btn" id="btn-close-settings-modal" aria-label="关闭使用说明">×</button></div>
+      <div class="modal-body help-content"><p>上传后复制直链即可分享，下载无需登录。</p><p>过期或次数用完后，可在文件的更多菜单里调整。</p><p>一次下载计一次，多线程分段和 1 小时内的断点续传不重复计次。过期或次数用完的文件默认保留 24 小时后自动删除，手动删除无法恢复。</p></div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" id="btn-cancel-settings-modal">知道了</button></div>
+    </div>
+  </div>
+
+  <dialog class="home-dialog" id="group-dialog" aria-labelledby="group-title">
+    <h2 id="group-title">切换分组</h2>
+    <form id="group-form">
+      <input class="input-field" id="group-name" aria-label="分组名" maxlength="160" placeholder="留空为未分组" autofocus>
+      <div class="quick-groups" id="group-candidates" role="group" aria-label="已有分组"></div>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" id="group-cancel">取消</button><button class="btn btn-primary" type="submit">切换</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="home-dialog" id="password-dialog" aria-labelledby="password-title">
+    <h2 id="password-title">设置访问密码</h2>
+    <p class="dialog-note">下载者需要输入此密码，4 到 128 个字符。修改后之前的免密解锁立即失效。</p>
+    <form id="password-form">
+      <input class="input-field" id="password-input" type="password" aria-label="访问密码" autocomplete="new-password" minlength="4" maxlength="128" placeholder="访问密码" required autofocus>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" id="password-cancel">取消</button><button class="btn btn-primary" type="submit">设置</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="home-dialog" id="login-dialog" aria-labelledby="login-title">
+    <h2 id="login-title">登录</h2>
+    <div class="login-methods">
+      <button class="btn btn-primary btn-block" type="button" id="login-passkey" hidden>使用通行密钥登录</button>
+      <button class="btn btn-secondary btn-block" type="button" id="login-google" hidden>使用 Google 登录</button>
+    </div>
+    <form id="login-form">
+      <input class="input-field" id="login-code" aria-label="邀请码" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="邀请码" hidden>
+      <input class="input-field" id="login-username" aria-label="用户名" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="用户名" required autofocus>
+      <input class="input-field" id="login-password" type="password" aria-label="密码" autocomplete="current-password" maxlength="200" placeholder="密码" required>
+    </form>
+    <p id="login-error" role="alert" hidden></p>
+    <div class="dialog-actions"><button class="btn btn-secondary" type="button" id="login-cancel">取消</button><button class="btn btn-primary" type="submit" form="login-form" id="login-submit">登录</button></div>
+    <button class="link-btn" type="button" id="login-mode">有邀请码？注册账号</button>
+    <button class="link-btn" type="button" id="login-recovery" hidden>更换域名或丢失通行密钥？用设置口令添加</button>
+  </dialog>
+
+  <dialog class="home-dialog" id="setup-dialog" aria-labelledby="setup-title">
+    <h2 id="setup-title">创建管理员通行密钥</h2>
+    <p class="dialog-note" id="setup-note">这是首次设置：创建一个通行密钥作为本站点的管理员登录方式。</p>
+    <form id="setup-form">
+      <input class="input-field" id="setup-token" type="password" aria-label="设置口令" autocomplete="off" maxlength="128" placeholder="设置口令（SETUP_TOKEN）" required>
+      <input class="input-field" id="setup-name" aria-label="显示名称" autocomplete="off" maxlength="32" placeholder="显示名称" value="管理员">
+      <p id="setup-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" id="setup-cancel">取消</button><button class="btn btn-primary" type="submit" id="setup-submit">创建通行密钥</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="home-dialog" id="passkeys-dialog" aria-labelledby="passkeys-title">
+    <h2 id="passkeys-title">通行密钥</h2>
+    <p class="dialog-note" id="passkeys-unsupported" hidden>当前浏览器不支持通行密钥</p>
+    <div id="passkeys-body"></div>
+    <form id="passkey-add-form" class="passkey-add">
+      <input class="input-field" id="passkey-label" aria-label="名称" autocomplete="off" maxlength="40" placeholder="名称（可选）">
+      <button class="btn btn-secondary" type="submit" id="passkey-add">添加通行密钥</button>
+    </form>
+    <div class="dialog-actions"><button class="btn btn-secondary" type="button" id="passkeys-close">关闭</button></div>
+  </dialog>
+
+  <dialog class="home-dialog" id="accounts-dialog" aria-labelledby="accounts-title">
+    <h2 id="accounts-title">青春版账号</h2>
+    <p class="dialog-note">用邀请码注册的账号只能使用文件和粘贴板。每个邀请码只能用一次，7 天内有效。</p>
+    <div id="accounts-body"></div>
+    <div class="dialog-actions"><button class="btn btn-secondary" type="button" id="accounts-close">关闭</button><button class="btn btn-primary" type="button" id="accounts-invite">生成邀请码</button></div>
+  </dialog>
+
+  <dialog class="home-dialog" id="logout-dialog" aria-labelledby="logout-title">
+    <h2 id="logout-title">退出登录？</h2>
+    <p></p>
+    <form method="dialog">
+      <button class="btn btn-secondary" value="cancel" autofocus>取消</button>
+      <button class="btn logout-confirm" value="logout">退出登录</button>
+    </form>
+  </dialog>
+  <dialog class="home-dialog" id="revoke-dialog" aria-labelledby="revoke-title">
+    <h2 id="revoke-title">退出所有设备？</h2>
+    <p>所有设备上的登录都会失效，包括当前设备。</p>
+    <form method="dialog">
+      <button class="btn btn-secondary" value="cancel" autofocus>取消</button>
+      <button class="btn logout-confirm" value="revoke">退出所有设备</button>
+    </form>
+  </dialog>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
