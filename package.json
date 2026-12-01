@@ -1,6 +1,6 @@
 {
   "name": "batonbox",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
   "license": "MIT",
   "repository": {
@@ -15,6 +15,7 @@
     "test:clipboard-ui": "node test/clipboard-browser.mjs",
     "test:history-ui": "node test/handoff-history-browser.mjs",
     "test:passkey-ui": "node test/passkey-browser.mjs",
+    "test:linuxdo-ui": "node test/linuxdo-browser.mjs",
     "check": "for f in src/*.js sdk/*.js public/*.js test/*.js test/*.mjs; do node --check \"$f\" || exit 1; done",
     "dev": "wrangler dev",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
@@ -55,6 +56,12 @@
       },
       "ALLOWED_EMAILS": {
         "description": "可选：允许管理文件的 Google 邮箱，多个用英文逗号分隔"
+      },
+      "LINUXDO_CLIENT_ID": {
+        "description": "可选：启用 Linux.do 登录。还需 `wrangler secret put LINUXDO_CLIENT_SECRET` 和 ALLOWED_LINUXDO_IDS；回调地址为 https://你的域名/api/auth/linuxdo/callback"
+      },
+      "ALLOWED_LINUXDO_IDS": {
+        "description": "可选：允许登录的 Linux.do Connect 用户 ID（数字），多个用英文逗号分隔"
       },
       "MAX_FILE_BYTES": {
         "description": "单文件大小上限（字节），默认 1 GiB"

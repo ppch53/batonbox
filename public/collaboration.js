@@ -1070,10 +1070,14 @@ const actions = {
     } catch {}
   },
   login: () => {
-    // Straight to Google only when it is the sole sign-in method; every other deployment
+    // Straight to a provider only when it is the sole sign-in method; every other deployment
     // bounces through the home page, which offers passkey/setup and returns via `next`.
-    if (sessionConfig.googleLogin && !sessionConfig.passkeyLogin && !sessionConfig.setupRequired) {
+    const soleProvider = !sessionConfig.passkeyLogin && !sessionConfig.setupRequired &&
+      !!sessionConfig.googleLogin !== !!sessionConfig.linuxdoLogin;
+    if (soleProvider && sessionConfig.googleLogin) {
       location.assign(api.login(folder));
+    } else if (soleProvider && sessionConfig.linuxdoLogin) {
+      location.assign(api.linuxdoLogin(folder, sessionConfig.canonicalOrigin || location.origin));
     } else {
       location.assign("/?next=" + encodeURIComponent(location.pathname + location.search));
     }

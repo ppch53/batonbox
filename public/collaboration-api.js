@@ -37,6 +37,12 @@ export function createCollaborationApi(client = createClient()) {
         new URLSearchParams({ view, folder })
       );
     },
+    linuxdoLogin(folder, origin = "", view = "collaboration") {
+      return (
+        origin + "/api/auth/linuxdo?" +
+        new URLSearchParams({ view, folder })
+      );
+    },
     logout: () => wrap(client.logout()),
     listHandoffs: (folder, status = "", cursor = null) =>
       wrap(

@@ -1,6 +1,7 @@
 import { AuthorizationError, OAuthError, OAuthProvider, getOAuthApi } from '@cloudflare/workers-oauth-provider';
 import worker, { ApiError, config, currentUser, googleEnabled, googleLogin, logFailure, sameOrigin, validFolder, passkeysExist, listFolders, oauthUserId } from './worker.js';
 import { mcp, transfer } from './mcp.js';
+import { linuxdoEnabled } from './linuxdo.js';
 import { workspaceNav } from '../public/workspace-nav.js';
 
 const scopeNames = {
@@ -41,7 +42,7 @@ async function agentPage(request, env) {
   if (!user) {
     if (request.method !== 'GET') return new Response('请重新登录', { status: 401 });
     if (url.search.length > 1800) return new Response('授权链接过长', { status: 414 });
-    if (!googleEnabled(env) || await passkeysExist(env)) {
+    if (!googleEnabled(env) || linuxdoEnabled(env) || await passkeysExist(env)) {
       return new Response(null, { status: 302,
         headers: { location: '/?next=' + encodeURIComponent(url.pathname + url.search) } });
     }

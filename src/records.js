@@ -2,7 +2,7 @@
 // live under it, so renaming the product to Batonbox must not rename this prefix.
 const ROOT = "_r2links/v1/";
 const META = ROOT + "files/";
-const VERSION = "2.2.1";
+const VERSION = "2.3.0";
 
 class ApiError extends Error {
   constructor(status, code, message, headers = {}) {

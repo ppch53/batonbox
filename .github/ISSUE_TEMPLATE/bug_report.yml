@@ -38,7 +38,7 @@ body:
     id: login
     attributes:
       label: 登录方式 / Login method
-      placeholder: Passkey / Google / 青春版账号 / 未登录
+      placeholder: Passkey / Google / Linux.do / 青春版账号 / 未登录
   - type: input
     id: client
     attributes:

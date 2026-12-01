@@ -1,5 +1,12 @@
 # 验收记录
 
+## v2.3.0 · 2026-12-01
+
+- `npm run check` 和 120 项默认测试通过（0 失败，Node.js 22.23.4）。默认测试包含 11 项 Linux.do 后端 / workerd 覆盖：授权参数与 PKCE、state Cookie、回调错误、白名单与数字 Connect ID、会话续期和失效、通行密钥共存、MCP 主体校验、账号禁言/未激活、上游响应校验，以及从 `/agent/authorize` 到 OAuth consent、PKCE 换证和 `/mcp tools/list` 的闭环。workerd 撤销测试使用 Miniflare 持久资源并在 `setOptions()` 重配后复查，既有会话 Cookie 和 MCP bearer token 分别返回 401/403。
+- 本机 Chrome headless 浏览器套件全部通过：`npm run test:agent-ui`、`npm run test:canonical-ui`、`npm run test:clipboard-ui`、`npm run test:history-ui`、`npm run test:passkey-ui`、`npm run test:linuxdo-ui`。Linux.do 套件覆盖唯一登录方式直达、Google/Linux.do 选择器、`next` 回跳、特殊分组名、注册后三按钮共存和 Linux.do 通行密钥登录、错误文案纯文本展示、规范域名跳转，以及非规范主机直开授权时不写 Cookie。审查截图生成在 `.wrangler/qa/linuxdo-login-desktop.png`、`.wrangler/qa/linuxdo-login-mobile.png`、`.wrangler/qa/linuxdo-account-mobile.png`。
+- `npx wrangler deploy --dry-run --outdir dist` 通过（Wrangler 4.156.2，使用仓库中的占位绑定 ID），新 `LINUXDO_CLIENT_ID` / `ALLOWED_LINUXDO_IDS` vars 可解析。
+- 本轮自动测试和浏览器验收中的 Linux.do Connect 与 Google 上游均为受控模拟。尚未验证真实 Linux.do Connect 在 Cloudflare Workers 上的行为；生产验收仍需检查 Connect 应用回调、真实白名单 ID、真实论坛状态和 Workers Logs。
+
 ## v2.2.1 · 2026-11-22
 
 - `npm run check` 和 50 项默认测试通过（Node.js 24.21.0）。新增九项：邀请码只能注册一个账号，过期、作废或用过后失效，用户名不区分大小写且不能重复，密码以哈希保存；两个请求同时用同一个邀请码时只有一个成功；青春版账号可以上传、列表、下载、修改、删除和读写粘贴板，访问交接单、账号和邀请码接口返回 403，Agent 页面不认该会话，账号删除后会话失效；登录和注册尝试按 IP 和全站限次，过期计数和过期邀请码由定时清理删除；分段和续传下载只计一次、用完最后一次后仍能下完剩余分段、超过 1 小时后恢复计次或拒绝；并行分段与首段竞争最后一次时不失败；登录 Cookie 有效 400 天并在访问时续期，过期或被移出白名单的会话不会续期；次数用完的文件在保留期后被清理、调高上限后取消清理；清理查询的三个分支在 SQLite 查询计划中均命中索引。

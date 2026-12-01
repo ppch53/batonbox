@@ -10,7 +10,7 @@ Batonbox is not just another R2 file-hosting page. It combines private direct fi
 - Handoffs: anchored edits by multiple agents (inline diff + side comments), revision history, atomic claiming, returning, and delivery.
 - Per-folder shared clipboard: one plain-text clipboard of up to 64 KiB per folder, with version-conflict handling.
 - Private R2 direct links: chunked uploads up to 1 GiB, expiry, download-count limits, and optional link passwords.
-- Passkey login, optional Google login, and invite-based “lite” accounts.
+- Passkey login, optional Google or Linux.do login, and invite-based “lite” accounts.
 - Native HTML/CSS/JS with no frontend build; a single Worker deployable with one click.
 
 ![Batonbox home](docs/images/home-light.png)
@@ -27,7 +27,7 @@ Batonbox is not just another R2 file-hosting page. It combines private direct fi
 
 ## Feature details
 
-- Sign in with a passkey, Google account, or lite account to upload and manage files; visitors download through direct links without signing in.
+- Sign in with a passkey, Google, Linux.do, or a lite account to upload and manage files; visitors download through direct links without signing in.
 - Single-file and multi-file selection, drag-and-drop, and paste upload; parallel 8 MiB chunked upload, failed-part retry, and cancellation.
 - Shows real file records, upload progress, file sizes, and accumulated download counts.
 - Expiry presets, exact expiry times, long-lived links, and extension; policy changes keep the original link.
@@ -53,7 +53,7 @@ MCP endpoint:
 https://files.example.com/mcp
 ```
 
-The transport is **Streamable HTTP**. On first connection the browser asks you to sign in as an administrator (passkey or Google), then shows the authorization page: choose one file folder and select file read, file write, collaboration read, and collaboration write permissions. Two agents can relay work by using the same folder name. Folder matching is exact; an empty folder means “ungrouped”. Grants can be inspected and revoked from “Agent grants” in the account menu.
+The transport is **Streamable HTTP**. On first connection the browser asks you to sign in as an administrator (passkey, Google, or Linux.do), then shows the authorization page: choose one file folder and select file read, file write, collaboration read, and collaboration write permissions. Two agents can relay work by using the same folder name. Folder matching is exact; an empty folder means “ungrouped”. Grants can be inspected and revoked from “Agent grants” in the account menu.
 
 ### Claude Code
 
@@ -105,6 +105,7 @@ After deployment:
 1. If you want a custom domain, bind the final domain and set `PUBLIC_BASE_URL` before opening the site.
 2. Open the assigned workers.dev address (or custom domain). The first visit shows the setup wizard; enter `SETUP_TOKEN` to create the administrator passkey, then sign in with that passkey.
 3. Optionally enable Google login: fill `GOOGLE_CLIENT_ID` and `ALLOWED_EMAILS` in vars, then run `npx wrangler secret put GOOGLE_CLIENT_SECRET` (see the Google OAuth notes below).
+4. Optionally enable Linux.do login: fill `LINUXDO_CLIENT_ID` and `ALLOWED_LINUXDO_IDS` in vars, then run `npx wrangler secret put LINUXDO_CLIENT_SECRET` (see the Linux.do notes below).
 
 ### Manual deployment
 
@@ -126,6 +127,8 @@ npm run deploy                           # applies D1 migrations, then deploys t
 
 Optional Google login: set `GOOGLE_CLIENT_ID` and `ALLOWED_EMAILS` in `vars`, then run `npx wrangler secret put GOOGLE_CLIENT_SECRET`. The OAuth client type is **Web application**. Enter the authorized redirect URI exactly as `https://files.example.com/api/auth/google/callback` and request only `openid email profile`. For a custom domain, add `"routes": [{ "pattern": "files.example.com", "custom_domain": true }]` to `wrangler.jsonc` and set `PUBLIC_BASE_URL`. If a custom domain is planned, finish this before creating the administrator passkey on the first visit, because passkeys are verified against the creation domain.
 
+Optional Linux.do login: create an application at <https://connect.linux.do> under “我的应用接入 → 申请新接入”, and enter the callback exactly as `https://files.example.com/api/auth/linuxdo/callback`. Set `LINUXDO_CLIENT_ID` and `ALLOWED_LINUXDO_IDS` in `vars`, then run `npx wrangler secret put LINUXDO_CLIENT_SECRET`. The allowlist contains numeric Connect user IDs, comma-separated. You can inspect `user.id` at `https://linux.do/u/<username>.json`; when a non-allowlisted Linux.do account tries to sign in, the page also shows that account's Connect ID, which is authoritative. Linux.do administrators have the same full administrative rights as Google administrators. Sign-in must use the canonical domain (`PUBLIC_BASE_URL`) matching the registered callback; other hostnames are refused. Removing an ID immediately invalidates that account's sessions, passkeys, and Agent (MCP) access. Forum status (inactive / silenced) is checked only during Linux.do sign-in; while silenced, Linux.do sign-in is refused but registered passkeys still work. Batonbox stores no Linux.do tokens.
+
 ### Upgrading from an older version
 
 Keep personal production configuration in the git-ignored `wrangler.local.jsonc`: copy `wrangler.jsonc`, then fill in real KV / D1 IDs, bucket names, and vars. Instances deployed before the Batonbox rename should keep the old Worker `name` `r2-direct-links` and D1 `database_name` `r2-links-meta` in this local configuration, avoiding accidental creation of a parallel set of resources. Then run:
@@ -134,7 +137,7 @@ Keep personal production configuration in the git-ignored `wrangler.local.jsonc`
 npx wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && npx wrangler deploy -c wrangler.local.jsonc
 ```
 
-Without a local configuration, `npm run deploy` can also upgrade: every statement in the first migration uses `IF NOT EXISTS`, so it is a no-op for an existing database and existing data is retained. Note that bindings and `vars` in `wrangler.jsonc` overwrite the live Cloudflare dashboard configuration during deployment. Before deploying an existing site, copy the live `FILES.bucket_name`, `DB.database_id`, `OAUTH_KV.id`, and enabled `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, and `PUBLIC_BASE_URL` values back into local configuration. Existing secrets such as `SESSION_SECRET` are retained; leave unused optional vars empty.
+Without a local configuration, `npm run deploy` can also upgrade: every statement in the first migration uses `IF NOT EXISTS`, so it is a no-op for an existing database and existing data is retained. Note that bindings and `vars` in `wrangler.jsonc` overwrite the live Cloudflare dashboard configuration during deployment. Before deploying an existing site, copy the live `FILES.bucket_name`, `DB.database_id`, `OAUTH_KV.id`, and enabled `GOOGLE_CLIENT_ID`, `ALLOWED_EMAILS`, `LINUXDO_CLIENT_ID`, `ALLOWED_LINUXDO_IDS`, and `PUBLIC_BASE_URL` values back into local configuration. Existing secrets such as `SESSION_SECRET` are retained; leave unused optional vars empty.
 
 After going live, verify login, R2 upload, direct-link download in a private/incognito browser, and scheduled cleanup in the real account. No VPS or frontend build command is needed. If the R2 bucket is also used by other public workloads, review those uses before changing public access.
 
@@ -144,7 +147,7 @@ After going live, verify login, R2 upload, direct-link download in a private/inc
 |---|---|
 | `public/` | Native HTML/CSS/JS frontend wired to the API, no build step |
 | `src/index.js`, `src/mcp.js` | Worker entry, Agent OAuth authorization, and MCP tools |
-| `src/worker.js` | Cloudflare Worker: Google OAuth, management API, and downloads |
+| `src/worker.js` | Cloudflare Worker: Google / Linux.do OAuth, management API, and downloads |
 | R2 bucket | File contents under the `_r2links/v1/data/` prefix |
 | Cloudflare D1 | File records, upload jobs, expiry, and atomic download counters |
 | `sdk/client.js` | Frontend SDK matching the browser implementation |
@@ -160,8 +163,10 @@ The download hostname is bound to the **Worker**. The R2 bucket remains private,
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
-| `GOOGLE_CLIENT_ID` | Google login only | — | Google OAuth Web client ID; without it, passkeys are used |
+| `GOOGLE_CLIENT_ID` | Google login only | — | Google OAuth Web client ID; without it, Google login is disabled |
 | `ALLOWED_EMAILS` | Google login only | — | Google emails allowed to manage files, comma-separated |
+| `LINUXDO_CLIENT_ID` | Linux.do login only | — | Linux.do Connect application client ID |
+| `ALLOWED_LINUXDO_IDS` | Linux.do login only | — | Numeric Linux.do Connect user IDs allowed to sign in, comma-separated |
 | `PUBLIC_BASE_URL` | No | request origin | Public origin used for direct links and OAuth callbacks |
 | `MAX_FILE_BYTES` | No | `1073741824` (1 GiB) | Per-file size limit |
 | `DEFAULT_TTL_SECONDS` | No | `604800` (7 days) | Default retention period |
@@ -172,14 +177,16 @@ Secrets (`npx wrangler secret put …`):
 | Variable | Required | Purpose |
 |---|---|---|
 | `GOOGLE_CLIENT_SECRET` | Google login only | Google OAuth Web client secret |
+| `LINUXDO_CLIENT_SECRET` | Linux.do login only | Linux.do Connect application client secret |
 | `SESSION_SECRET` | Yes | Random value of at least 32 characters; signs session cookies and password hashes |
 | `ADMIN_API_TOKEN` | No | Independent random value of at least 32 characters for the automation management API; browsers use login cookies only |
 | `SETUP_TOKEN` | Passkey login only | Random value of at least 16 characters; first setup and passkey recovery token |
 
 ## Login methods
 
-- **Passkeys (recommended)**: when no Google variables are configured, the first visit shows the setup wizard. Enter `SETUP_TOKEN` to create an administrator passkey, then sign in without a password (a discoverable credential; no username needed). If the passkey is lost or the domain changes, use “Lost the passkey or changed domains? Add one with the setup token” in the login dialog to create a new passkey for the current canonical domain. When changing domains, update `PUBLIC_BASE_URL` first and open the new domain; a Google administrator can also add one from the account menu. The account menu's “Passkeys” section can register multiple passkeys for the same account or delete them (the last one cannot be deleted).
+- **Passkeys (recommended)**: when no Google or Linux.do variables are configured, the first visit shows the setup wizard. Enter `SETUP_TOKEN` to create an administrator passkey, then sign in without a password (a discoverable credential; no username needed). If the passkey is lost or the domain changes, use “Lost the passkey or changed domains? Add one with the setup token” in the login dialog to create a new passkey for the current canonical domain. When changing domains, update `PUBLIC_BASE_URL` first and open the new domain; a Google or Linux.do administrator can also add one from the account menu. The account menu's “Passkeys” section can register multiple passkeys for the same account or delete them (the last one cannot be deleted).
 - **Google login (optional)**: enabled after configuring `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `ALLOWED_EMAILS`. Allowlisted emails can sign in and register their own passkeys. Removing an email from the allowlist invalidates both its sessions and passkeys.
+- **Linux.do login (optional)**: enabled after configuring `LINUXDO_CLIENT_ID`, `LINUXDO_CLIENT_SECRET`, and `ALLOWED_LINUXDO_IDS`. Access is controlled by immutable numeric Connect user IDs, and these accounts have the same full administrative rights as Google administrators. Sign-in must use the canonical domain matching the callback. Removing an ID invalidates that account's sessions, passkeys, and Agent access. Inactive/silenced forum status is checked only during Linux.do sign-in, and Batonbox stores no Linux.do tokens.
 - **Lite accounts**: username/password accounts independent of the owner login method; see below.
 
 ## File rules
@@ -193,17 +200,17 @@ Secrets (`npx wrangler secret put …`):
 - One download counts once: normal GET and Range GET including the file start count. Within 1 hour after that count, Range GETs from the same IP that do not include the file start (parallel segments and resumed downloads) do not count again, and the remaining segments can finish even when the last count has just been used. Resuming after 1 hour counts as a new download. Within the window, each file keeps resumption records for at most the 50 most recent clients (identified by salted IP hash). If a client is evicted, its resumed download counts again; if the count is exhausted, the response is 410. HEAD, 304, and invalid requests do not count. A download interrupted after bytes start still counts.
 - Shared links may have an access password (4–128 characters): signed-in site users (including lite users) are not restricted; `curl -u ':password'` or a download tool's Basic authentication can download directly; browsers first see a password page and, after a correct entry, can use the same path without the password for 24 hours. Password guessing is limited per file and IP to 10 attempts in 15 minutes and does not affect account login. Changing or removing a password invalidates prior unlocks. MCP `download_file` returns a direct link with a 10-minute unlock parameter for protected files.
 - Changing the download-count limit does not reset the accumulated count; resetting requires explicit administrator action.
-- Logins (Google and lite accounts) are long-lived: opening the page renews them automatically, and re-login is needed only after 400 consecutive days without a visit (the browser cookie limit). Signing out clears only the current browser. “Sign out all devices” invalidates that account on every device. Removing an email from the allowlist or changing `SESSION_SECRET` also invalidates existing sessions.
+- Logins (Google, Linux.do, and lite accounts) are long-lived: opening the page renews them automatically, and re-login is needed only after 400 consecutive days without a visit (the browser cookie limit). Signing out clears only the current browser. “Sign out all devices” invalidates that account on every device. Removing an email or Linux.do ID from the allowlist, or changing `SESSION_SECRET`, also invalidates existing sessions.
 
 ## Lite accounts
 
-Lite accounts are convenient for temporary file transfer on another computer, or for giving someone limited access. They need neither Google login nor extra configuration:
+Lite accounts are convenient for temporary file transfer on another computer, or for giving someone limited access. They need neither Google nor Linux.do login, nor extra configuration:
 
-- Sign in as an administrator (passkey or Google), generate an invite code under “Lite accounts” in the account menu, and send the invite link. Each invite can register one account, is valid for 7 days, and unused invites can be revoked.
+- Sign in as an administrator (passkey, Google, or Linux.do), generate an invite code under “Lite accounts” in the account menu, and send the invite link. Each invite can register one account, is valid for 7 days, and unused invites can be revoked.
 - The recipient opens the invite link (or chooses “Have an invite code? Register” in the login dialog), chooses a username and a password of at least 8 characters, and then signs in with that username and password.
 - Lite accounts can use the whole home page: upload, file list, download, delete, edit expiry and counts, and clipboard. Files and clipboard contents are shared with the owner. They cannot use handoffs, Agent grants, or send invites.
 - Accounts can be deleted in the same menu; deletion invalidates their login immediately. If a password is forgotten, delete the account and send a new invite.
-- Login and registration attempts combined: at most 10 attempts per IP in 15 minutes, and at most 50 site-wide (successful attempts included), after which attempts are temporarily locked. Google login is unaffected.
+- Login and registration attempts combined: at most 10 attempts per IP in 15 minutes, and at most 50 site-wide (successful attempts included), after which attempts are temporarily locked. Google / Linux.do login is unaffected.
 - Passwords are stored in D1 as salted hashes mixed with `SESSION_SECRET`. Changing `SESSION_SECRET` invalidates all lite-account passwords; delete and re-invite those accounts.
 
 ## Agent file handoff (MCP)
@@ -255,15 +262,15 @@ npm run check
 npm test
 ```
 
-Before the first local run, execute `npm run db:migrate:local` to initialize local D1, then use `npm run dev` to start Wrangler. To enable Google login locally, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `ALLOWED_EMAILS` to `.dev.vars` (see `.dev.vars.example`). `test/preview-server.js` is only for local UI integration: it uses in-memory R2, SQLite, and mocked Google responses, never connects to a real account, does not persist uploads, and is not for production deployment. It is not inside `public/` and is not published as a static asset.
+Before the first local run, execute `npm run db:migrate:local` to initialize local D1, then use `npm run dev` to start Wrangler. To enable Google login locally, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `ALLOWED_EMAILS` to `.dev.vars`; for Linux.do login add `LINUXDO_CLIENT_ID`, `LINUXDO_CLIENT_SECRET`, and `ALLOWED_LINUXDO_IDS` (see `.dev.vars.example`). `test/preview-server.js` is only for local UI integration: it uses in-memory R2, SQLite, and mocked Google / Linux.do responses, never connects to a real account, does not persist uploads, and is not for production deployment. It is not inside `public/` and is not published as a static asset.
 
 README screenshots can be regenerated with `npm run docs:screenshots`; output is written to `docs/images/`.
 
 ### Collaboration-space integration
 
-Visit `/collaboration?folder=folder-name` (`/collaboration.html` is also supported). For isolated integration: run `node test/preview-server.js --port 8787`, then open `http://127.0.0.1:8787/collaboration?folder=integration`. This runs the real Worker REST, SQL, and multipart processing; only Google responses and R2 storage are local test doubles. It cannot replace acceptance against real Google / R2 on the target domain. In `npm test`, `collaboration-api.test.js` directly uses the web data layer to verify REST/MCP bidirectional visibility, claiming races, version conflicts, cursor pagination, and real byte round trips.
+Visit `/collaboration?folder=folder-name` (`/collaboration.html` is also supported). For isolated integration: run `node test/preview-server.js --port 8787`, then open `http://127.0.0.1:8787/collaboration?folder=integration`. This runs the real Worker REST, SQL, and multipart processing; only Google / Linux.do responses and R2 storage are local test doubles. It cannot replace acceptance against real Google / Linux.do / R2 on the target domain. In `npm test`, `collaboration-api.test.js` directly uses the web data layer to verify REST/MCP bidirectional visibility, claiming races, version conflicts, cursor pagination, and real byte round trips.
 
-With local Chrome installed, `npm run test:clipboard-ui` verifies drafts, leave warnings, conflicts, and the mobile home layout in an independent browser and temporary local service.
+With local Chrome installed, `npm run test:linuxdo-ui` verifies the Linux.do login UI, passkey coexistence, and canonical-origin behavior (the preview server uses `--linuxdo`); `npm run test:clipboard-ui` verifies drafts, leave warnings, conflicts, and the mobile home layout in an independent browser and temporary local service.
 
 ### Local MCP integration test
 
@@ -291,6 +298,7 @@ Use only in compliance with applicable law, Cloudflare's service terms, and thir
 - [Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
 - [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
 - [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+- [Linux.do Connect wiki](https://wiki.linux.do/Community/LinuxDoConnect)
 - [Claude Code MCP](https://code.claude.com/docs/en/mcp)
 - [Cursor MCP](https://cursor.com/docs/mcp)
 - [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)

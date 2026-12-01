@@ -7,6 +7,7 @@ import { getClipboard, setClipboard } from './clipboard.js';
 import { safeNext } from '../public/login-next.js';
 import { dashboardPage } from './dashboard.js';
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
+import { LINUXDO_AUTHORIZE, LINUXDO_TOKEN, LINUXDO_USER, LINUXDO_SUB, isLinuxdoSub, linuxdoAllowed, linuxdoEnabled, linuxdoIdentity } from './linuxdo.js';
 // Cloudflare Worker ES module. R2 stores bytes; D1 stores metadata and atomic counters.
 const DATA = ROOT + "data/";
 const SESSIONS = ROOT + "sessions/";
@@ -26,6 +27,7 @@ const WEBAUTHN_COOKIE = "__Host-r2links_webauthn";
 const INVITE_MS = 7 * 86400000;
 const LOGIN_WINDOW_MS = 900000, LOGIN_ATTEMPTS = 10, LOGIN_ATTEMPTS_ALL = 50;
 const OAUTH_COOKIE = "__Host-r2links_oauth";
+const LINUXDO_COOKIE = "__Host-r2links_linuxdo";
 const ID = /^[0-9a-z]{10}-[0-9a-f]{32}$/;
 const encoder = new TextEncoder();
 
@@ -240,6 +242,72 @@ async function googleCallback(request, env) {
   headers.append("set-cookie", OAUTH_COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
   return new Response(null, { status: 302, headers });
 }
+function linuxdoRedirectUri(request, env) {
+  return canonicalOrigin(request, env) + "/api/auth/linuxdo/callback";
+}
+async function linuxdoLogin(request, env, returnTo = "/") {
+  if (new URL(request.url).origin !== canonicalOrigin(request, env)) {
+    return new Response(null, { status: 303, headers: { location: "/?login_error=LINUXDO_USE_CANONICAL_ORIGIN",
+      "cache-control": "no-store" } });
+  }
+  const state = crypto.randomUUID(), verifier = base64(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64(await crypto.subtle.digest("SHA-256", encoder.encode(verifier)));
+  const oauth = await signValue({ purpose: "linuxdo-oauth", state, verifier, returnTo, exp: Date.now() + 600000 }, env);
+  const target = new URL(LINUXDO_AUTHORIZE);
+  target.search = new URLSearchParams({ client_id: env.LINUXDO_CLIENT_ID, redirect_uri: linuxdoRedirectUri(request, env),
+    response_type: "code", scope: "user", state, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+  return new Response(null, { status: 302, headers: { location: target.href,
+    "set-cookie": LINUXDO_COOKIE + "=" + oauth + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600" } });
+}
+async function linuxdoCallback(request, env) {
+  const url = new URL(request.url);
+  const oauth = await verifyValue(cookieValue(request, LINUXDO_COOKIE), env, "linuxdo-oauth");
+  if (!oauth || !await equalSecret(url.searchParams.get("state"), oauth.state)) {
+    fail(400, "OAUTH_STATE_INVALID", "登录请求已失效，请重新登录");
+  }
+  if (url.searchParams.has("error")) fail(401, "LINUXDO_LOGIN_CANCELLED", "Linux.do 登录已取消，请重新登录");
+  const code = url.searchParams.get("code");
+  if (!code) fail(400, "LINUXDO_CODE_MISSING", "缺少 Linux.do 登录授权码");
+  const agent = "Batonbox/" + VERSION + " (+https://github.com/ppch53/batonbox)";
+  let token;
+  try {
+    const exchange = await fetch(LINUXDO_TOKEN, {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "user-agent": agent },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: linuxdoRedirectUri(request, env),
+        client_id: env.LINUXDO_CLIENT_ID, client_secret: env.LINUXDO_CLIENT_SECRET, code_verifier: oauth.verifier }),
+      redirect: "manual", signal: AbortSignal.timeout(15000),
+    });
+    if (!exchange.ok) throw Error();
+    token = await exchange.json();
+  } catch { fail(401, "LINUXDO_TOKEN_FAILED", "Linux.do 登录校验失败，请重新登录"); }
+  if (typeof token?.access_token !== "string" || !token.access_token) {
+    fail(401, "LINUXDO_TOKEN_FAILED", "Linux.do 登录校验失败");
+  }
+  let user;
+  try {
+    const info = await fetch(LINUXDO_USER, {
+      headers: { authorization: "Bearer " + token.access_token, accept: "application/json", "user-agent": agent },
+      redirect: "manual", signal: AbortSignal.timeout(15000),
+    });
+    if (!info.ok) throw Error();
+    user = linuxdoIdentity(await info.json());
+  } catch { fail(401, "LINUXDO_USERINFO_FAILED", "无法读取 Linux.do 账号信息"); }
+  if (!user) fail(401, "LINUXDO_USERINFO_FAILED", "无法读取 Linux.do 账号信息");
+  if (!linuxdoAllowed(env, LINUXDO_SUB + user.id)) {
+    return new Response(null, { status: 303, headers: {
+      location: "/?login_error=LINUXDO_ACCOUNT_NOT_ALLOWED&linuxdo_id=" + user.id,
+      "set-cookie": LINUXDO_COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+      "cache-control": "no-store" } });
+  }
+  if (!user.usable) fail(403, "LINUXDO_ACCOUNT_INACTIVE", "Linux.do 账号未激活或处于禁言状态");
+  const sub = LINUXDO_SUB + user.id;
+  const owner = await readRecord(env, OWNERS + sub);
+  const headers = new Headers({ location: oauth.returnTo || "/", "cache-control": "no-store" });
+  headers.append("set-cookie", await sessionCookie({ sub, provider: "linuxdo", username: user.username,
+    name: user.name, epoch: owner?.value.epoch ?? null }, env));
+  headers.append("set-cookie", LINUXDO_COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+  return new Response(null, { status: 302, headers });
+}
 // Browsers cap cookie lifetimes at 400 days; every page load renews the session, so regular use never signs out.
 async function sessionCookie(user, env) {
   const session = await signValue({ purpose: "session", exp: Date.now() + SESSION_SECONDS * 1000, user }, env);
@@ -282,6 +350,11 @@ async function loadSession(request, env) {
     // The account record is the source of truth, so deleting it ends its sessions.
     const account = await readRecord(env, ACCOUNTS + accountId(user.name));
     return account && account.value.key === user.key ? session : null;
+  }
+  if (isLinuxdoSub(user.sub)) {
+    if (!linuxdoAllowed(env, user.sub)) return null;
+    const owner = await readRecord(env, OWNERS + user.sub);
+    return (owner?.value.epoch ?? null) === (user.epoch ?? null) ? session : null;
   }
   if (user.email) {
     if (!allowedEmail(user.email, env)) return null;
@@ -863,6 +936,7 @@ function passkeyName(value) {
 }
 function principalSnapshot(user) {
   if (user.local === true) return { sub: user.sub, name: user.name || "", local: true };
+  if (isLinuxdoSub(user.sub)) return { sub: user.sub, provider: "linuxdo", username: user.username, name: user.name || "" };
   return { sub: user.sub, email: user.email, name: user.name || "", picture: user.picture || "" };
 }
 async function passkeysOf(env, sub) {
@@ -875,6 +949,12 @@ async function revalidatePrincipal(env, snapshot) {
     const owner = await readRecord(env, OWNERS + snapshot.sub);
     if (!owner || owner.value.local !== true) return null;
     return { sub: snapshot.sub, name: owner.value.name, local: true, epoch: owner.value.epoch };
+  }
+  if (isLinuxdoSub(snapshot?.sub)) {
+    if (!linuxdoAllowed(env, snapshot.sub)) return null;
+    const owner = await readRecord(env, OWNERS + snapshot.sub);
+    return { sub: snapshot.sub, provider: "linuxdo", username: snapshot.username,
+      name: snapshot.name || "", epoch: owner?.value.epoch ?? null };
   }
   if (typeof snapshot?.email === "string") {
     if (!allowedEmail(snapshot.email, env)) return null;
@@ -919,7 +999,7 @@ async function registrationOptionsFor(request, env, user) {
   const existing = await passkeysOf(env, user.sub);
   return generateRegistrationOptions({
     rpName: "Batonbox", rpID: passkeyRpId(request, env),
-    userName: user.email || user.sub, userID: encoder.encode(user.sub),
+    userName: user.email || (isLinuxdoSub(user.sub) ? "@" + user.username : user.sub), userID: encoder.encode(user.sub),
     userDisplayName: user.name || user.email || "",
     authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
     excludeCredentials: existing.map(item => ({ id: item.id, ...(item.transports?.length ? { transports: item.transports } : {}) })),
@@ -1069,6 +1149,20 @@ async function passkeyLoginVerify(request, env) {
     return json({ authenticated: true }, 200, headers);
   });
 }
+function loginReturnTo(url) {
+  const next = safeNext(url.searchParams.get("next"), url.origin);
+  if (next) return next;
+  const view = url.searchParams.get("view");
+  if (["upload", "downloads", "collaboration", "clipboard"].includes(view)) {
+    const folder = checkedFolder(url.searchParams.get("folder") ?? "");
+    const query = new URLSearchParams();
+    if (folder) query.set("folder", folder);
+    const path = view === "collaboration" ? "/collaboration.html" : "/";
+    const section = view === "downloads" || view === "clipboard" ? "#" + view : "";
+    return path + (query.size ? "?" + query : "") + section;
+  }
+  return "/";
+}
 async function handle(request, env) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   if (!path.startsWith("/api/") && !path.startsWith("/d/")) {
@@ -1088,22 +1182,19 @@ async function handle(request, env) {
     if (!["GET", "HEAD"].includes(method)) sameOrigin(request);
     if (path === "/api/auth/google" && method === "GET") {
       if (!googleEnabled(env)) fail(404, "GOOGLE_DISABLED", "未配置 Google 登录");
-      const next = safeNext(url.searchParams.get("next"), url.origin);
-      if (next) return googleLogin(request, env, next);
-      const view = url.searchParams.get("view");
-      if (["upload", "downloads", "collaboration", "clipboard"].includes(view)) {
-        const folder = checkedFolder(url.searchParams.get("folder") ?? "");
-        const query = new URLSearchParams();
-        if (folder) query.set("folder", folder);
-        const path = view === "collaboration" ? "/collaboration.html" : "/";
-        const section = view === "downloads" || view === "clipboard" ? "#" + view : "";
-        return googleLogin(request, env, path + (query.size ? "?" + query : "") + section);
-      }
-      return googleLogin(request, env);
+      return googleLogin(request, env, loginReturnTo(url));
+    }
+    if (path === "/api/auth/linuxdo" && method === "GET") {
+      if (!linuxdoEnabled(env)) fail(404, "LINUXDO_DISABLED", "未配置 Linux.do 登录");
+      return linuxdoLogin(request, env, loginReturnTo(url));
     }
     if (path === "/api/auth/google/callback" && method === "GET") {
       if (!googleEnabled(env)) fail(404, "GOOGLE_DISABLED", "未配置 Google 登录");
       return googleCallback(request, env);
+    }
+    if (path === "/api/auth/linuxdo/callback" && method === "GET") {
+      if (!linuxdoEnabled(env)) fail(404, "LINUXDO_DISABLED", "未配置 Linux.do 登录");
+      return linuxdoCallback(request, env);
     }
     if (path === "/api/auth/passkey/options" && method === "POST") return passkeyLoginOptions(request, env);
     if (path === "/api/auth/passkey/verify" && method === "POST") return passkeyLoginVerify(request, env);
@@ -1122,10 +1213,11 @@ async function handle(request, env) {
           .bind(AUTH, AUTH + "\uffff").first());
         const passkeyLogin = await passkeysExist(env);
         const google = googleEnabled(env);
+        const linuxdo = linuxdoEnabled(env);
         const localOwner = Boolean((await readRecord(env, OWNERS + "local:owner"))?.value.local === true);
         return json({ authenticated: await authenticated(request, env), maxFileBytes: cfg.maxBytes,
           user: session ? user : null, loginUrl: google ? "/api/auth/google" : null, passwordLogin,
-          googleLogin: google, passkeyLogin, setupRequired: !localOwner && !google, setupAvailable: Boolean(setupToken(env)),
+          googleLogin: google, linuxdoLogin: linuxdo, passkeyLogin, setupRequired: !localOwner && !google && !linuxdo, setupAvailable: Boolean(setupToken(env)),
           canonicalOrigin: canonicalOrigin(request, env),
           defaultTtlSeconds: cfg.defaultTtl, partSize: PART_BYTES, expiredRetentionSeconds: cfg.retention },
           200, renew ? { "set-cookie": await sessionCookie(session.user, env) } : {});
@@ -1219,6 +1311,9 @@ async function fetchHandler(request, env) {
     if (url.pathname === "/api/auth/google/callback" && code !== "GOOGLE_DISABLED") {
       response = new Response(null, { status: 303, headers: { location: "/?login_error=" + encodeURIComponent(code),
         "set-cookie": OAUTH_COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" } });
+    } else if (url.pathname === "/api/auth/linuxdo/callback" && code !== "LINUXDO_DISABLED") {
+      response = new Response(null, { status: 303, headers: { location: "/?login_error=" + encodeURIComponent(code),
+        "set-cookie": LINUXDO_COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" } });
     } else if (url.pathname.startsWith("/d/") && request.headers.get("accept")?.includes("text/html")) {
       const safe = message.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
       response = new Response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分享无法下载 · Batonbox</title><style>body{font-family:system-ui,sans-serif;max-width:480px;margin:16vh auto;padding:24px;color:#26332d;background:#f7f9f7}h1{font-size:24px}p{line-height:1.7;color:#607067}a{color:#236b4e}</style><h1>' + safe + '</h1><p>请联系文件分享者更新链接或分享设置。</p><a href="/">返回首页</a></html>',
