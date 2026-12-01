@@ -17,6 +17,7 @@ import {
   uploadPart,
   verifyValue,
 } from './worker.js';
+import { isLinuxdoSub, linuxdoAllowed } from './linuxdo.js';
 
 import {
   claimHandoff, completeHandoff, createHandoff, finalizeHandoff, getHandoff,
@@ -563,7 +564,8 @@ export async function transfer(request, env, key, part) {
 export async function mcp(request, env, ctx) {
   const { scope } = ctx.auth;
   const { props } = ctx;
-  const principalValid = props.email ? allowedEmail(props.email, env)
+  const principalValid = isLinuxdoSub(props.sub) ? linuxdoAllowed(env, props.sub)
+    : props.email ? allowedEmail(props.email, env)
     : props.sub === 'local:owner' && (await readRecord(env, OWNERS + 'local:owner'))?.value.local === true;
   if (!principalValid) return new Response('账号授权已失效', { status: 403 });
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });

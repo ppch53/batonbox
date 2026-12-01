@@ -1,15 +1,17 @@
-# Batonbox API v2.2
+# Batonbox API v2.3
 
-生产界面和 API 同域部署。浏览器导入 `public/client.js` 并调用 `createClient()`。管理接口由登录 Cookie 鉴权（本地管理员通行密钥、Google 账号，或用邀请码注册的青春版账号）；青春版账号访问 `/api/handoffs`、`/api/accounts`、`/api/invites` 返回 403 `ACCOUNT_LIMITED`，也不能打开 Agent 授权页面；可选自动化令牌使用 `Authorization: Bearer <ADMIN_API_TOKEN>`。
+生产界面和 API 同域部署。浏览器导入 `public/client.js` 并调用 `createClient()`。管理接口由登录 Cookie 鉴权（本地管理员通行密钥、Google 或 Linux.do 账号，或用邀请码注册的青春版账号）；青春版账号访问 `/api/handoffs`、`/api/accounts`、`/api/invites` 返回 403 `ACCOUNT_LIMITED`，也不能打开 Agent 授权页面；可选自动化令牌使用 `Authorization: Bearer <ADMIN_API_TOKEN>`。
 
 ## 路由
 
 | 方法 | 路径 | 用途 |
 |---|---|---|
 | GET | `/api/health` | 绑定与数据库结构就绪检查 |
-| GET | `/api/session` | 登录状态、用户资料（青春版账号带 `limited: true`，本地管理员带 `local: true`）、上传配置、登录方式开关：`passwordLogin`（存在邀请码或账号）、`googleLogin`、`passkeyLogin`、`setupRequired`（未设置且未配 Google）、`setupAvailable`（`SETUP_TOKEN` 已配置）、`canonicalOrigin`（站点规范地址，配置 `PUBLIC_BASE_URL` 时指向它） |
+| GET | `/api/session` | 登录状态、用户资料（青春版账号带 `limited: true`，本地管理员带 `local: true`）、上传配置、登录方式开关：`passwordLogin`（存在邀请码或账号）、`googleLogin`、`linuxdoLogin`、`passkeyLogin`、`setupRequired`（未设置且未配 Google/Linux.do）、`setupAvailable`（`SETUP_TOKEN` 已配置）、`canonicalOrigin`（站点规范地址，配置 `PUBLIC_BASE_URL` 时指向它） |
 | GET | `/api/auth/google` | 浏览器整页跳转启动 Google 登录；`next` 可指定登录后回跳目标，仅接受本站 `/collaboration`、`/collaboration.html`、`/agent/authorize`、`/agent/grants` 开头的同源相对路径（否则按 `view`/`folder` 或首页处理）；未配置 Google 时 404 `GOOGLE_DISABLED` |
 | GET | `/api/auth/google/callback` | Google 回调，成功或失败后重定向首页 |
+| GET | `/api/auth/linuxdo` | 浏览器整页跳转启动 Linux.do 登录；`next`/`view`/`folder` 规则同 Google；未配置时 404 `LINUXDO_DISABLED`；非规范主机返回 303 `/?login_error=LINUXDO_USE_CANONICAL_ORIGIN` 且不写 Cookie |
+| GET | `/api/auth/linuxdo/callback` | Linux.do 回调，成功或失败后重定向首页 |
 | POST | `/api/auth/password` | 青春版账号登录，JSON `{ username, password }`；错误 401，尝试过多 429（带 `Retry-After`） |
 | POST | `/api/auth/register` | 用邀请码注册并登录，JSON `{ code, username, password }`；201。400 `INVALID_INVITE` / `INVALID_USERNAME` / `INVALID_PASSWORD`，409 `USERNAME_TAKEN`，429 同上 |
 | GET | `/api/accounts` | 仅主账号：`{ accounts: [{ username, createdAt }], invites: [{ code, createdAt, validUntil }] }` |
@@ -125,9 +127,11 @@ expiresAt、ttlSeconds、extendSeconds 三选一，可与次数设置和清零�
 
 ## 登录
 
-Google 登录必须通过页面导航启动，不要用 fetch 获取授权页面。成功后 HttpOnly Cookie 自动保存，首页重新读取 session。失败后回到 `/?login_error=错误码`，例如 ACCOUNT_NOT_ALLOWED / OAUTH_STATE_INVALID / GOOGLE_LOGIN_CANCELLED。前端显示对应中文提示。
+Google / Linux.do 登录必须通过页面导航启动，不要用 fetch 获取授权页面。成功后 HttpOnly Cookie 自动保存，首页重新读取 session。失败后回到 `/?login_error=错误码`，例如 ACCOUNT_NOT_ALLOWED / OAUTH_STATE_INVALID / GOOGLE_LOGIN_CANCELLED，或 LINUXDO_ACCOUNT_NOT_ALLOWED（可带数字 `linuxdo_id`）/ LINUXDO_ACCOUNT_INACTIVE / LINUXDO_LOGIN_CANCELLED / LINUXDO_TOKEN_FAILED / LINUXDO_USERINFO_FAILED / LINUXDO_CODE_MISSING / LINUXDO_USE_CANONICAL_ORIGIN。前端显示对应中文提示。
 
-Cookie、Google Client Secret、Session Secret 和自动化 API 令牌不写入 localStorage。浏览器本地只保存主题选择。
+Linux.do 会话用户形如 `{ sub: "linuxdo:<id>", provider: "linuxdo", username, name, epoch }`，不包含 email。浏览器客户端和 SDK 均提供 `linuxdoLogin(params = {}, origin = base)`，执行整页导航：`params` 可携带 `next` 或 `view`/`folder`，`origin` 可传入 `/api/session` 返回的 `canonicalOrigin`。例如 `client.linuxdoLogin({ next: "/agent/grants" }, session.canonicalOrigin)` 会从规范域名发起登录并保留回跳目标；无参数调用继续使用客户端的 base。
+
+Cookie、Google Client Secret、Linux.do Client Secret、Session Secret 和自动化 API 令牌不写入 localStorage。浏览器本地只保存主题选择。
 
 ## 下载
 

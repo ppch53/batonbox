@@ -20,10 +20,10 @@ import {
   const FILTER_ORDER = ['all', 'active', 'soon', 'permanent', 'expired'];
   const dropMotion = mountFileDrop(document.getElementById('upload-dropzone'));
   
-  let auth = { isLoggedIn: false, name: '', email: '', loading: true };
+  let auth = { isLoggedIn: false, name: '', email: '', provider: '', username: '', loading: true };
   let serviceReady = false;
   let passwordLogin = false, navHtml = '';
-  let googleLogin = true, passkeyLogin = false, setupRequired = false, setupAvailable = false;
+  let googleLogin = true, linuxdoLogin = false, passkeyLogin = false, setupRequired = false, setupAvailable = false;
   let canonicalOrigin = '';
   let maxFileBytes = 1073741824;
   let files = [];
@@ -76,7 +76,7 @@ import {
       sessionEpoch++;
       pageRequest++;
       totals = null;
-      auth = { isLoggedIn: false, name: '', email: '', loading: false };
+      auth = { isLoggedIn: false, name: '', email: '', provider: '', username: '', loading: false };
       files = []; selectedFiles.clear(); renderAuthUI(); renderFileList();
     }
     showToast(error.message || '操作失败，请重试', 'danger');
@@ -91,6 +91,7 @@ import {
       maxFileBytes = session.maxFileBytes;
       passwordLogin = !!session.passwordLogin;
       googleLogin = !!session.googleLogin;
+      linuxdoLogin = !!session.linuxdoLogin;
       passkeyLogin = !!session.passkeyLogin;
       setupRequired = !!session.setupRequired;
       setupAvailable = !!session.setupAvailable;
@@ -98,6 +99,7 @@ import {
       const owner = session.user?.sub || 'admin:api';
       const newSession = !auth.isLoggedIn || auth.owner !== owner;
       auth = { isLoggedIn: session.authenticated, owner, name: session.user?.name || '', email: session.user?.email || '',
+        provider: session.user?.provider || '', username: session.user?.username || '',
         limited: !!session.user?.limited, local: !!session.user?.local, loading: false };
       renderAuthUI();
       renderNav();
@@ -240,8 +242,25 @@ import {
     else if (next && serviceReady && (!auth.isLoggedIn || auth.limited)) openLogin(null, '', true);
     const loginError = new URLSearchParams(window.location.search).get('login_error');
     if (loginError) {
-      const messages = { ACCOUNT_NOT_ALLOWED: '此 Google 账号没有文件管理权限，请切换账号', GOOGLE_LOGIN_CANCELLED: '已取消 Google 登录', OAUTH_STATE_INVALID: '登录请求已过期，请重新登录', CONFIG_MISSING: '服务尚未完成连接' };
-      showToast(messages[loginError] || 'Google 登录未完成，请重新尝试', 'danger');
+      const linuxdoId = /^[1-9][0-9]{0,15}$/.test(params.get('linuxdo_id') || '') ? params.get('linuxdo_id') : '';
+      const messages = {
+        ACCOUNT_NOT_ALLOWED: '此 Google 账号没有文件管理权限，请切换账号',
+        GOOGLE_LOGIN_CANCELLED: '已取消 Google 登录',
+        OAUTH_STATE_INVALID: '登录请求已过期，请重新登录',
+        CONFIG_MISSING: '服务尚未完成连接',
+        LINUXDO_ACCOUNT_NOT_ALLOWED: linuxdoId
+          ? `此 Linux.do 账号（Connect ID：${linuxdoId}）没有管理权限。如需开通，请把该 ID 加入 ALLOWED_LINUXDO_IDS`
+          : '此 Linux.do 账号没有管理权限，请切换账号',
+        LINUXDO_ACCOUNT_INACTIVE: 'Linux.do 账号未激活或处于禁言状态，暂时无法用 Linux.do 登录',
+        LINUXDO_LOGIN_CANCELLED: '已取消 Linux.do 登录',
+        LINUXDO_TOKEN_FAILED: 'Linux.do 登录校验失败，请重新尝试',
+        LINUXDO_USERINFO_FAILED: 'Linux.do 登录校验失败，请重新尝试',
+        LINUXDO_CODE_MISSING: 'Linux.do 登录校验失败，请重新尝试',
+        LINUXDO_USE_CANONICAL_ORIGIN: canonicalOrigin
+          ? `请在站点规范地址 ${canonicalOrigin} 使用 Linux.do 登录`
+          : '请在站点规范地址使用 Linux.do 登录',
+      };
+      showToast(messages[loginError] || (loginError.startsWith('LINUXDO_') ? 'Linux.do 登录未完成，请重新尝试' : 'Google 登录未完成，请重新尝试'), 'danger');
       window.history.replaceState(null, '', window.location.pathname);
     }
     window.addEventListener('focus', () => { if (serviceReady && !uploadsRunning) refreshSafely(true); });
@@ -439,7 +458,8 @@ import {
     document.getElementById('user-avatar-initial').textContent = (auth.name || auth.email || 'G').trim().charAt(0).toUpperCase();
     document.getElementById('user-display-name').textContent = auth.name || '账户';
     document.getElementById('user-display-email').textContent = auth.email ||
-      (auth.local ? '本地管理员' : auth.limited ? '青春版账号 · 仅文件和粘贴板' : '');
+      (auth.provider === 'linuxdo' ? '@' + auth.username + ' · Linux.do'
+        : auth.local ? '本地管理员' : auth.limited ? '青春版账号 · 仅文件和粘贴板' : '');
     document.getElementById('btn-passkeys').hidden = auth.limited || !passkeySupported();
     const grantsLink = document.getElementById('menu-agent-grants');
     grantsLink.hidden = document.getElementById('btn-accounts').hidden = auth.limited;
@@ -479,6 +499,10 @@ import {
     const next = loginNext();
     api.login(next ? { next } : { view: homeView(), folder: homeFolder });
   }
+  function linuxdoSignIn() {
+    const next = loginNext();
+    api.linuxdoLogin(next ? { next } : { view: homeView(), folder: homeFolder }, canonicalOrigin || location.origin);
+  }
   // After any successful login, a valid allowlisted next target wins over a reload.
   function afterLogin() {
     const next = loginNext();
@@ -502,13 +526,14 @@ import {
   function openLogin(event, invite = '', adminOnly = false) {
     if (auth.loading || !serviceReady) { showToast('服务暂未连接，请重试', 'danger'); return; }
     if (setupRequired && !invite) { openSetup(); return; }
-    if (adminOnly && googleLogin && !passkeyLogin) { googleSignIn(); return; }
-    const onlyGoogle = googleLogin && !passkeyLogin && !passwordLogin;
-    if (onlyGoogle && !invite && !adminOnly) { googleSignIn(); return; }
+    const soleProvider = !passkeyLogin && googleLogin !== linuxdoLogin ? (googleLogin ? googleSignIn : linuxdoSignIn) : null;
+    if (adminOnly && soleProvider) { soleProvider(); return; }
+    if (soleProvider && !passwordLogin && !invite && !adminOnly) { soleProvider(); return; }
     setLoginMode(!!invite);
     if (invite) document.getElementById('login-code').value = invite;
     document.getElementById('login-passkey').hidden = !(passkeyLogin && passkeySupported());
     document.getElementById('login-google').hidden = !googleLogin;
+    document.getElementById('login-linuxdo').hidden = !linuxdoLogin;
     const showForm = !adminOnly && (passwordLogin || invite);
     document.getElementById('login-form').style.display = showForm ? '' : 'none';
     document.getElementById('login-submit').hidden = !showForm;
@@ -525,7 +550,7 @@ import {
     document.getElementById('setup-note').textContent = unavailable
       ? '请在 Cloudflare 中为该 Worker 添加 SETUP_TOKEN 密钥（至少 16 个字符），然后刷新本页。'
       : recovery
-        ? '设置口令（SETUP_TOKEN）用于为本地管理员补建当前规范域名的通行密钥；更换自定义域名时请先更新 PUBLIC_BASE_URL，再从新域名打开本页补建。Google 管理员可直接用 Google 登录，然后在账户菜单为本人添加通行密钥。'
+        ? '设置口令（SETUP_TOKEN）用于为本地管理员补建当前规范域名的通行密钥；更换自定义域名时请先更新 PUBLIC_BASE_URL，再从新域名打开本页补建。Google 或 Linux.do 管理员可直接用对应方式登录，然后在账户菜单为本人添加通行密钥。'
         : '这是首次设置：创建一个通行密钥作为本站点的管理员登录方式。';
     for (const element of document.querySelectorAll('#setup-form input, #setup-form button')) element.disabled = unavailable;
     document.getElementById('setup-error').hidden = true;
@@ -583,6 +608,7 @@ import {
       const options = await api.addPasskeyOptions();
       const creation = await createPasskey(options);
       await api.addPasskeyVerify(creation, document.getElementById('passkey-label').value.trim());
+      passkeyLogin = true;
       document.getElementById('passkey-label').value = '';
       showToast('已添加通行密钥');
     } catch (failure) {
@@ -653,7 +679,7 @@ import {
     try {
       await api.revokeSessions();
       sessionEpoch++; pageRequest++; totals = null;
-      auth = { isLoggedIn: false, name: '', email: '', loading: false };
+      auth = { isLoggedIn: false, name: '', email: '', provider: '', username: '', loading: false };
       files = []; selectedFiles.clear(); renderAuthUI(); renderFileList(); closeShareModal();
       showToast('已退出所有设备');
     } catch (error) { showError(error); }
@@ -663,7 +689,7 @@ import {
     try {
       await api.logout();
       sessionEpoch++; pageRequest++; totals = null;
-      auth = { isLoggedIn: false, name: '', email: '', loading: false };
+      auth = { isLoggedIn: false, name: '', email: '', provider: '', username: '', loading: false };
       files = []; selectedFiles.clear(); renderAuthUI(); renderFileList(); closeShareModal();
       showToast('已退出登录');
     } catch (error) { showError(error); }
@@ -1146,6 +1172,7 @@ import {
     on('login-form', 'submit', submitPasswordLogin);
     on('login-cancel', 'click', () => document.getElementById('login-dialog').close());
     on('login-google', 'click', googleSignIn);
+    on('login-linuxdo', 'click', linuxdoSignIn);
     on('login-passkey', 'click', passkeyLoginFlow);
     on('login-recovery', 'click', () => { document.getElementById('login-dialog').close(); openSetup(true); });
     on('setup-form', 'submit', submitSetup);

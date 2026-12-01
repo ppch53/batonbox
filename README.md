@@ -10,7 +10,7 @@ Batonbox 不是又一个单纯的 R2 文件托管页。它把私有文件直链�
 - 交接单：多 Agent 锚定批改（正文 diff + 旁注）、revision 历史、原子领取、退回与完成交付。
 - 分组共享剪贴板：每个分组一份最多 64 KiB 纯文本，带版本冲突处理。
 - 私有 R2 文件直链：最高 1 GiB 分块上传，可设置到期时间、下载次数和访问密码。
-- 通行密钥登录、可选 Google 登录、邀请码「青春版」账号。
+- 通行密钥登录、可选 Google 或 Linux.do 登录、邀请码「青春版」账号。
 - 原生 HTML/CSS/JS，无前端构建；单 Worker，一键部署到 Cloudflare。
 
 ![Batonbox 首页](docs/images/home-light.png)
@@ -27,7 +27,7 @@ Batonbox 不是又一个单纯的 R2 文件托管页。它把私有文件直链�
 
 ## 功能细节
 
-- 通行密钥、Google 账号或青春版账号登录后上传和管理文件，访客凭直链下载无需登录。
+- 通行密钥、Google、Linux.do 或青春版账号登录后上传和管理文件，访客凭直链下载无需登录。
 - 单文件/多文件选择、拖拽及粘贴上传；8 MiB 分块并行上传、失败块重试、取消上传。
 - 显示真实文件记录、上传进度、文件大小和累计下载次数。
 - 有效期预设、精确到期时间、长期有效、延期；修改策略保持原链接。
@@ -53,7 +53,7 @@ MCP 地址：
 https://你的域名/mcp
 ```
 
-传输方式为 **Streamable HTTP**。首次连接会打开浏览器登录管理员账号（通行密钥或 Google），随后进入授权页：选择一个文件分组，勾选文件读取、文件上传、协作读取、协作写入权限。两个 Agent 使用同一个分组名即可接力；分组名精确匹配，留空表示「未分组」。授权可在首页账户菜单的「Agent 授权」中查看和撤销。
+传输方式为 **Streamable HTTP**。首次连接会打开浏览器登录管理员账号（通行密钥、Google 或 Linux.do），随后进入授权页：选择一个文件分组，勾选文件读取、文件上传、协作读取、协作写入权限。两个 Agent 使用同一个分组名即可接力；分组名精确匹配，留空表示「未分组」。授权可在首页账户菜单的「Agent 授权」中查看和撤销。
 
 ### Claude Code
 
@@ -104,7 +104,24 @@ Cloudflare 会复制仓库、创建 R2 桶、D1 数据库和 KV 命名空间，�
 
 1. 如需自定义域名：先绑定最终域名并设置 `PUBLIC_BASE_URL`，再打开站点。
 2. 打开分配的 workers.dev（或自定义域名）地址。首次访问会出现设置向导，输入 `SETUP_TOKEN` 创建管理员通行密钥，之后用通行密钥登录。
-3. 可选：启用 Google 登录——在 vars 中填写 `GOOGLE_CLIENT_ID` 和 `ALLOWED_EMAILS`，并执行 `npx wrangler secret put GOOGLE_CLIENT_SECRET`（见下文 Google OAuth 说明）。
+3. 可选：启用 Google 登录——在 `vars` 中填写 `GOOGLE_CLIENT_ID` 和 `ALLOWED_EMAILS`，并设置 Secret `GOOGLE_CLIENT_SECRET`（见下文 Google OAuth 说明）。
+4. 可选：启用 Linux.do 登录——在 `vars` 中填写 `LINUXDO_CLIENT_ID` 和 `ALLOWED_LINUXDO_IDS`，并设置 Secret `LINUXDO_CLIENT_SECRET`（见下文 Linux.do 登录说明）。
+
+> [!TIP]
+> 可选的 OAuth 变量和 Secrets 既可以用 `npx wrangler secret put` 设置，也可以直接在 Cloudflare 网页控制台的 **Workers 和 Pages → 你的 Worker → 设置 → 变量和机密** 中添加，无需命令行。
+
+### 让 AI Agent 帮你部署
+
+如果本机装有 Claude Code、Codex、Cursor 等 Coding Agent 且已登录 Wrangler，可以直接把仓库交给它完成部署，仓库根目录的 [`AGENTS.md`](AGENTS.md) 已写好大致流程与避坑约束。可直接发送：
+
+> 把 `https://github.com/ppch53/batonbox` 克隆下来，按 `AGENTS.md` 帮我部署到我的 Cloudflare 账号。
+
+大致流程（Agent 自行决定具体命令细节）：
+
+1. 先向你确认 3 件事：是否已在控制台开通 R2、是否绑定自定义域名、需要启用哪些登录方式（默认通行密钥，可选 Google / Linux.do）。
+2. 检查 Wrangler 登录态，创建或复用 R2 / D1 / KV 资源，把真实配置写入已被 git 忽略的 `wrangler.local.jsonc`（不污染公开模板 `wrangler.jsonc`）。
+3. 写入所需 Secrets（第三方 OAuth Secret 优先由你在 Cloudflare 网页控制台或本机终端自行输入），执行远程 D1 迁移并部署。
+4. 核对 `/api/health` 正常后，把站点地址、首次登录指引和 MCP 地址 `https://<域名>/mcp` 交给你。
 
 ### 手动部署
 
@@ -126,6 +143,12 @@ npm run deploy                           # 先执行 D1 迁移，再部署 Worke
 
 可选 Google 登录：在 `vars` 填写 `GOOGLE_CLIENT_ID`、`ALLOWED_EMAILS`，执行 `npx wrangler secret put GOOGLE_CLIENT_SECRET`。OAuth 客户端类型为 **Web 应用**，授权重定向 URI 精确填写 `https://files.example.com/api/auth/google/callback`，只请求 `openid email profile`。自定义域名需要在 `wrangler.jsonc` 增加 `"routes": [{ "pattern": "files.example.com", "custom_domain": true }]` 并设置 `PUBLIC_BASE_URL`；计划使用自定义域名时，请在首次打开站点创建管理员通行密钥之前完成绑定（通行密钥按创建时的域名校验）。
 
+可选 Linux.do 登录：在 <https://connect.linux.do> 的「我的应用接入 → 申请新接入」创建应用，回调地址精确填写 `https://files.example.com/api/auth/linuxdo/callback`。在 `vars` 填写 `LINUXDO_CLIENT_ID` 和 `ALLOWED_LINUXDO_IDS`，执行 `npx wrangler secret put LINUXDO_CLIENT_SECRET`。
+
+**获取白名单 ID**：只使用 Connect OAuth 用户信息接口 `https://connect.linux.do/api/user` 返回的 `id`，多个 ID 用英文逗号分隔。首次配置时，先按 [Connect 官方授权码流程](https://wiki.linux.do/Community/LinuxDoConnect) 完成本人授权，在服务端换取访问令牌，再以 `Authorization: Bearer <access_token>` 请求该接口，读取并核对 `id` 后填入 `ALLOWED_LINUXDO_IDS`；令牌仅用于这次读取，不写入配置或日志。论坛用户页及 `https://linux.do/u/<用户名>.json` 的编号与 Connect ID 是否一致尚未核实，不能将它们直接填入管理员白名单。站点已有有效白名单时，未获授权的账号完成本人 Connect 授权后，Batonbox 的拒绝提示也会显示该接口返回的 Connect ID。白名单为空或无效时，Linux.do 登录入口保持关闭。
+
+Linux.do 管理员与 Google 管理员一样拥有完整管理权限。登录必须使用与注册回调一致的规范域名（`PUBLIC_BASE_URL`），其他主机名会被拒绝。把 ID 移出白名单会立即使该账号的会话、通行密钥和 Agent（MCP）访问失效。论坛状态（未激活 / 禁言）只在 Linux.do 登录时检查；禁言期间不能用 Linux.do 登录，但已登记的通行密钥仍可使用。Batonbox 不保存 Linux.do 令牌。
+
 ### 从旧版本升级
 
 建议把个人生产配置放进已被 git 忽略的 `wrangler.local.jsonc`：复制 `wrangler.jsonc`，填入真实的 KV / D1 ID、R2 桶名和 vars。Batonbox 改名前部署过的实例，应在这个本地配置里保留旧的 Worker `name` `r2-direct-links` 和 D1 `database_name` `r2-links-meta`，以免误建一套新资源。然后执行：
@@ -134,7 +157,7 @@ npm run deploy                           # 先执行 D1 迁移，再部署 Worke
 npx wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && npx wrangler deploy -c wrangler.local.jsonc
 ```
 
-不使用本地配置时，`npm run deploy` 也可以升级：第一条迁移全部为 `IF NOT EXISTS` 语句，对已有数据库是空操作，现有数据保留。注意 `wrangler.jsonc` 中的绑定和 `vars` 会在部署时覆盖 Cloudflare 控制台的线上配置：已有站点在部署前，必须把线上实际使用的 `FILES.bucket_name`、`DB.database_id`、`OAUTH_KV.id`，以及已启用的 `GOOGLE_CLIENT_ID`、`ALLOWED_EMAILS`、`PUBLIC_BASE_URL` 填回本地配置（已有的 `SESSION_SECRET` 等密钥会保留，未启用的可选 var 留空即可）。
+不使用本地配置时，`npm run deploy` 也可以升级：第一条迁移全部为 `IF NOT EXISTS` 语句，对已有数据库是空操作，现有数据保留。注意 `wrangler.jsonc` 中的绑定和 `vars` 会在部署时覆盖 Cloudflare 控制台的线上配置：已有站点在部署前，必须把线上实际使用的 `FILES.bucket_name`、`DB.database_id`、`OAUTH_KV.id`，以及已启用的 `GOOGLE_CLIENT_ID`、`ALLOWED_EMAILS`、`LINUXDO_CLIENT_ID`、`ALLOWED_LINUXDO_IDS`、`PUBLIC_BASE_URL` 填回本地配置（已有的 `SESSION_SECRET` 等密钥会保留，未启用的可选 var 留空即可）。
 
 上线后还需在真实账号中验证登录、R2 上传、无痕直链下载和定时清理。无需部署 VPS，无需前端构建命令。R2 桶若已用于其他公开业务，调整公开访问前先核对用途。
 
@@ -144,12 +167,13 @@ npx wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && npx wran
 |---|---|
 | `public/` | 已接接口的原生 HTML/CSS/JS 前端，无需构建 |
 | `src/index.js`、`src/mcp.js` | Worker 入口、Agent OAuth 授权及 MCP 工具 |
-| `src/worker.js` | Cloudflare Worker：Google OAuth、管理 API 和下载 |
+| `src/worker.js` | Cloudflare Worker：Google / Linux.do OAuth、管理 API 和下载 |
 | R2 桶 | 文件内容，写入 `_r2links/v1/data/` 前缀 |
 | Cloudflare D1 | 文件记录、上传任务、有效期和原子下载计数 |
 | `sdk/client.js` | 与浏览器版本一致的前端调用 SDK |
 | `migrations/` | D1 结构迁移（`wrangler d1 migrations apply`） |
 | `API.md` | 接口与数据约定 |
+| `AGENTS.md` | 给 AI Agent 阅读的大致部署流程与开发约束 |
 | `TEST_REPORT.md` | 自动测试和浏览器验收记录 |
 
 下载域名绑定 **Worker**。R2 桶保持私有，所有下载经过 Worker 才能执行有效期和次数限制。前端、API 与下载路径使用同一个域名。
@@ -160,8 +184,10 @@ npx wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && npx wran
 
 | 变量 | 必填 | 默认 | 说明 |
 |---|---|---|---|
-| `GOOGLE_CLIENT_ID` | 仅 Google 登录 | — | Google OAuth Web 客户端 ID；不配置则用通行密钥登录 |
+| `GOOGLE_CLIENT_ID` | 仅 Google 登录 | — | Google OAuth Web 客户端 ID；不配置则不启用 Google 登录 |
 | `ALLOWED_EMAILS` | 仅 Google 登录 | — | 允许管理文件的 Google 邮箱，多个用英文逗号分隔 |
+| `LINUXDO_CLIENT_ID` | 仅 Linux.do 登录 | — | Linux.do Connect 应用客户端 ID |
+| `ALLOWED_LINUXDO_IDS` | 仅 Linux.do 登录 | — | 允许登录的 Linux.do Connect 数字用户 ID，多个用英文逗号分隔 |
 | `PUBLIC_BASE_URL` | 否 | 请求来源域名 | 直链和 OAuth 回调使用的对外域名 |
 | `MAX_FILE_BYTES` | 否 | `1073741824`（1 GiB） | 单文件上限 |
 | `DEFAULT_TTL_SECONDS` | 否 | `604800`（7 天） | 默认有效期 |
@@ -172,14 +198,16 @@ Secrets（`npx wrangler secret put …`）：
 | 变量 | 必填 | 说明 |
 |---|---|---|
 | `GOOGLE_CLIENT_SECRET` | 仅 Google 登录 | Google OAuth Web 客户端 Secret |
+| `LINUXDO_CLIENT_SECRET` | 仅 Linux.do 登录 | Linux.do Connect 应用客户端 Secret |
 | `SESSION_SECRET` | 是 | 至少 32 字符的随机值；签名会话 Cookie、加密密码哈希 |
 | `ADMIN_API_TOKEN` | 否 | 至少 32 字符的独立随机值，用于自动化管理 API；浏览器只使用登录 Cookie |
 | `SETUP_TOKEN` | 仅通行密钥登录 | 至少 16 字符的随机值；首次设置和丢失通行密钥时的恢复口令 |
 
 ## 登录方式
 
-- **通行密钥（推荐）**：不配任何 Google 变量时，首次打开站点会出现设置向导，输入 `SETUP_TOKEN` 即可创建管理员通行密钥，之后用通行密钥免密登录（discoverable 凭据，不需要用户名）。丢失通行密钥或更换域名后，在登录窗口点「更换域名或丢失通行密钥？用设置口令添加」，凭 `SETUP_TOKEN` 为当前规范域名补建新密钥（更换自定义域名时先更新 `PUBLIC_BASE_URL` 再从新域名打开；Google 管理员也可以登录后在账户菜单直接添加）。账户菜单的「通行密钥」里可以为同一账号登记多个密钥或删除（最后一个不可删）。
+- **通行密钥（推荐）**：不配任何 Google 或 Linux.do 变量时，首次打开站点会出现设置向导，输入 `SETUP_TOKEN` 即可创建管理员通行密钥，之后用通行密钥免密登录（discoverable 凭据，不需要用户名）。丢失通行密钥或更换域名后，在登录窗口点「更换域名或丢失通行密钥？用设置口令添加」，凭 `SETUP_TOKEN` 为当前规范域名补建新密钥（更换自定义域名时先更新 `PUBLIC_BASE_URL` 再从新域名打开；Google 或 Linux.do 管理员也可以登录后在账户菜单直接添加）。账户菜单的「通行密钥」里可以为同一账号登记多个密钥或删除（最后一个不可删）。
 - **Google 登录（可选）**：配置 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 和 `ALLOWED_EMAILS` 三个变量后启用，白名单邮箱可以登录并自行登记通行密钥；移出白名单后其会话和通行密钥同时失效。
+- **Linux.do 登录（可选）**：配置 `LINUXDO_CLIENT_ID`、`LINUXDO_CLIENT_SECRET` 和 `ALLOWED_LINUXDO_IDS` 后启用，按不可变的数字 Connect 用户 ID 放行；账号拥有与 Google 管理员相同的完整管理权限。必须使用与回调一致的规范域名登录；移出白名单后其会话、通行密钥和 Agent 访问同时失效。未激活或禁言状态只在 Linux.do 登录时检查，Batonbox 不保存 Linux.do 令牌。
 - **青春版账号**：用户名密码登录，与登录方式无关，见下文。
 
 ## 文件规则
@@ -193,22 +221,22 @@ Secrets（`npx wrangler secret put …`）：
 - 一次下载计一次：普通 GET 和包含文件开头的 Range GET 计次；计次后 1 小时内，来自同一 IP 的不含文件开头的 Range GET（多线程分段、断点续传）不再计次，次数刚用完时也能把剩余部分下完。超过 1 小时再续传按新的一次下载计算。窗口内每个文件最多为最近 50 个客户端（按加盐 IP 散列识别）保留续传记录，记录被更新的客户端挤出后，其续传按新的一次下载计，次数已用完则返回 410。HEAD、304、无效请求不计。开始发送后中断仍计次。
 - 分享链接可设置访问密码（4–128 个字符）：已登录的站点用户（含青春版）下载不受限；`curl -u ':密码'` 或下载工具的 Basic 认证可直接下载；浏览器打开会先看到密码页，输入正确后 24 小时内同一路径免密。猜密码按文件和 IP 限 15 分钟 10 次，不影响账号登录。修改或移除密码后，之前的免密解锁立即失效。MCP `download_file` 对加密文件返回带 10 分钟解锁参数的直链。
 - 修改次数上限不会自动清零累计次数；清零需要管理员显式操作。
-- 登录（Google 和青春版账号）长期有效：每次打开页面自动续期，连续 400 天（浏览器的 Cookie 上限）未访问才需要重新登录。退出登录只清除当前浏览器的登录；账户菜单的「退出所有设备」会让该账号在所有设备上的登录立即失效。移出邮箱白名单或更换 `SESSION_SECRET` 同样会让已有会话失效。
+- 登录（Google、Linux.do 和青春版账号）长期有效：每次打开页面自动续期，连续 400 天（浏览器的 Cookie 上限）未访问才需要重新登录。退出登录只清除当前浏览器的登录；账户菜单的「退出所有设备」会让该账号在所有设备上的登录立即失效。移出邮箱或 Linux.do ID 白名单、更换 `SESSION_SECRET` 同样会让已有会话失效。
 
 ## 青春版账号
 
-青春版账号方便在别的电脑上临时传文件，或者给别人用，不需要 Google 登录，也不需要额外配置：
+青春版账号方便在别的电脑上临时传文件，或者给别人用，不需要 Google 或 Linux.do 登录，也不需要额外配置：
 
-- 用管理员账号（通行密钥或 Google）登录后，在右上角账户菜单的「青春版账号」里生成邀请码，把邀请链接发给对方。每个邀请码只能注册一个账号，7 天内有效，未使用的可以作废。
+- 用管理员账号（通行密钥、Google 或 Linux.do）登录后，在右上角账户菜单的「青春版账号」里生成邀请码，把邀请链接发给对方。每个邀请码只能注册一个账号，7 天内有效，未使用的可以作废。
 - 对方打开邀请链接（或在登录窗口点「有邀请码？注册账号」），自己设置用户名和至少 8 位的密码，之后用用户名和密码登录。
 - 青春版账号可以使用首页的全部功能：上传、文件列表、下载、删除、修改有效期和次数、粘贴板。文件和粘贴板与主账号共用。不能使用交接单、Agent 授权，也不能发邀请码。
 - 在同一个菜单里可以删除账号，删除后它的登录立即失效。忘记密码时删除账号并重新发邀请码。
-- 登录和注册合计：同一 IP 15 分钟内最多尝试 10 次，全站最多 50 次（成功的也计入），超过后暂时锁定，Google 登录不受影响。
+- 登录和注册合计：同一 IP 15 分钟内最多尝试 10 次，全站最多 50 次（成功的也计入），超过后暂时锁定，Google / Linux.do 登录不受影响。
 - 密码以加盐哈希保存在 D1，并混入 `SESSION_SECRET`；更换 `SESSION_SECRET` 后所有青春版账号的密码作废，需要删除后重新邀请。
 
 ## Agent 文件交接（MCP）
 
-在支持远程 MCP 和 OAuth 的客户端中添加 `https://你的域名/mcp`，选择 Streamable HTTP，按提示登录管理员账号（Google 或通行密钥）。授权页选择一个文件分组和读取、上传、协作读写权限，输入框直接列出当前账号已有的分组候选。两个 Agent 填入相同的分组名即可交接文件。分组名精确匹配，留空只授权未分组文件。文件列表右上角的账户菜单可以查看和撤销每个 Agent 的授权。
+在支持远程 MCP 和 OAuth 的客户端中添加 `https://你的域名/mcp`，选择 Streamable HTTP，按提示登录管理员账号（通行密钥、Google 或 Linux.do）。授权页选择一个文件分组和读取、上传、协作读写权限，输入框直接列出当前账号已有的分组候选。两个 Agent 填入相同的分组名即可交接文件。分组名精确匹配，留空只授权未分组文件。文件列表右上角的账户菜单可以查看和撤销每个 Agent 的授权。
 
 | MCP 工具 | 操作 |
 |---|---|
@@ -255,15 +283,15 @@ npm run check
 npm test
 ```
 
-首次本地运行先执行 `npm run db:migrate:local` 初始化本地 D1，再用 `npm run dev` 启动 Wrangler 开发环境。本地启用 Google 登录需在 `.dev.vars` 增加 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 和 `ALLOWED_EMAILS`（参考 `.dev.vars.example` 的格式）。`test/preview-server.js` 专供本地 UI 联调：使用内存 R2、SQLite 和模拟 Google 响应，不连接真实账号、不持久保存上传文件、不用于生产部署。该文件不在 `public/` 内，不会作为静态资源发布。
+首次本地运行先执行 `npm run db:migrate:local` 初始化本地 D1，再用 `npm run dev` 启动 Wrangler 开发环境。本地启用 Google 登录需在 `.dev.vars` 增加 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 和 `ALLOWED_EMAILS`；启用 Linux.do 登录则增加 `LINUXDO_CLIENT_ID`、`LINUXDO_CLIENT_SECRET` 和 `ALLOWED_LINUXDO_IDS`（参考 `.dev.vars.example` 的格式）。`test/preview-server.js` 专供本地 UI 联调：使用内存 R2、SQLite 和模拟 Google / Linux.do 响应，不连接真实账号、不持久保存上传文件、不用于生产部署。该文件不在 `public/` 内，不会作为静态资源发布。
 
 README 截图可由 `npm run docs:screenshots` 重新生成，输出在 `docs/images/`。
 
 ### 协作空间联调
 
-访问 `/collaboration?folder=分组名`（兼容 `/collaboration.html`）。隔离联调：`node test/preview-server.js --port 8787`，然后打开 `http://127.0.0.1:8787/collaboration?folder=联调`。这里运行真实 Worker REST、SQL 与分块处理，仅 Google 响应和 R2 存储由本地测试替身提供；不能代替目标域名上的真实 Google / R2 验收。`npm test` 中的 `collaboration-api.test.js` 直接用网页数据层验证 REST 与 MCP 的双向可见性、领取竞争、版本冲突、游标分页和真实字节往返。
+访问 `/collaboration?folder=分组名`（兼容 `/collaboration.html`）。隔离联调：`node test/preview-server.js --port 8787`，然后打开 `http://127.0.0.1:8787/collaboration?folder=联调`。这里运行真实 Worker REST、SQL 与分块处理，仅 Google / Linux.do 响应和 R2 存储由本地测试替身提供；不能代替目标域名上的真实 Google / Linux.do / R2 验收。`npm test` 中的 `collaboration-api.test.js` 直接用网页数据层验证 REST 与 MCP 的双向可见性、领取竞争、版本冲突、游标分页和真实字节往返。
 
-安装本机 Chrome 后，运行 `npm run test:clipboard-ui` 可在独立浏览器和临时本地服务中验证草稿、离开提示、冲突和手机首页布局。
+安装本机 Chrome 后，运行 `npm run test:linuxdo-ui` 可验证 Linux.do 登录界面、通行密钥共存和规范域名行为（预览服务使用 `--linuxdo`）；运行 `npm run test:clipboard-ui` 可在独立浏览器和临时本地服务中验证草稿、离开提示、冲突和手机首页布局。
 
 ### 本地 MCP 集成测试
 
@@ -291,6 +319,7 @@ Batonbox 专注于轻量的私有文件直链，以及「人 ↔ AI Agent」之�
 - [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)
 - [D1 价格](https://developers.cloudflare.com/d1/platform/pricing/)
 - [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+- [Linux.do Connect wiki](https://wiki.linux.do/Community/LinuxDoConnect)
 - [Claude Code MCP](https://code.claude.com/docs/en/mcp)
 - [Cursor MCP](https://cursor.com/docs/mcp)
 - [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)

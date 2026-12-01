@@ -1,4 +1,4 @@
-// LOCAL QA ONLY. This server uses temporary in-memory R2 and mocked Google responses.
+// LOCAL QA ONLY. This server uses temporary in-memory R2 and mocked Google/Linux.do responses.
 // It is not referenced by the production Worker or shipped as a public asset.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -17,6 +17,8 @@ const noGoogle = process.argv.includes('--no-google') || process.env.PREVIEW_NO_
 // --canonical-localhost makes the worker treat http://localhost:<port> as the canonical
 // origin, so the browser can exercise PUBLIC_BASE_URL behavior from 127.0.0.1.
 const canonicalLocalhost = process.argv.includes('--canonical-localhost');
+// --linuxdo adds a mocked Linux.do Connect provider; it can be combined with either mode above.
+const linuxdo = process.argv.includes('--linuxdo');
 // src/index.js cannot run under plain Node (cloudflare: imports), so in this mode the
 // server itself answers like the OAuth entry does on a non-canonical host.
 const env = {
@@ -27,6 +29,11 @@ const env = {
     GOOGLE_CLIENT_SECRET: 'local-preview-not-a-google-secret',
     ALLOWED_EMAILS: 'qa@example.test',
   }),
+  ...(linuxdo ? {
+    LINUXDO_CLIENT_ID: 'local-preview-linuxdo',
+    LINUXDO_CLIENT_SECRET: 'local-preview-not-a-linuxdo-secret',
+    ALLOWED_LINUXDO_IDS: '10001',
+  } : {}),
   ASSETS: { async fetch(request) {
     const path = decodeURIComponent(new URL(request.url).pathname);
     // Match the production asset service's extensionless HTML route.
@@ -42,6 +49,8 @@ const nativeFetch = globalThis.fetch;
 globalThis.fetch = (input, init) => {
   if (input === 'https://oauth2.googleapis.com/token') return Promise.resolve(Response.json({ access_token: 'qa-google-response' }));
   if (input === 'https://openidconnect.googleapis.com/v1/userinfo') return Promise.resolve(Response.json({ sub: 'qa-account', email: 'qa@example.test', email_verified: true, name: '联调账号' }));
+  if (input === 'https://connect.linux.do/oauth2/token') return Promise.resolve(Response.json({ access_token: 'qa-linuxdo-response' }));
+  if (input === 'https://connect.linux.do/api/user') return Promise.resolve(Response.json({ id: 10001, username: 'qa_linuxdo', name: '联调 L 站', active: true, silenced: false }));
   return nativeFetch(input, init);
 };
 const server = http.createServer(async (req, res) => {
@@ -63,6 +72,13 @@ const server = http.createServer(async (req, res) => {
     if (target?.startsWith('https://accounts.google.com/')) {
       const state = new URL(target).searchParams.get('state');
       out.set('location', '/api/auth/google/callback?code=qa&state=' + encodeURIComponent(state));
+    }
+    if (target?.startsWith('https://connect.linux.do/oauth2/authorize')) {
+      const upstream = new URL(target);
+      const callback = new URL(upstream.searchParams.get('redirect_uri'));
+      callback.searchParams.set('code', 'qa');
+      callback.searchParams.set('state', upstream.searchParams.get('state'));
+      out.set('location', callback.href);
     }
     for (const [name, value] of out) res.setHeader(name, value);
     if (cookies.length) res.setHeader('set-cookie', cookies.map(value => value.replaceAll('__Host-r2links_', 'preview-r2links_').replace(/; Secure/gi, '')));

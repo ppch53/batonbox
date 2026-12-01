@@ -22,6 +22,10 @@ export function createClient(base = "") {
       const query = new URLSearchParams(params);
       window.location.assign(base + "/api/auth/google" + (query.size ? "?" + query : ""));
     },
+    linuxdoLogin: (params = {}, origin = base) => {
+      const query = new URLSearchParams(params);
+      window.location.assign(origin + "/api/auth/linuxdo" + (query.size ? "?" + query : ""));
+    },
     passwordLogin: (username, password) => call("/api/auth/password", { method: "POST", json: { username, password } }),
     register: (code, username, password) => call("/api/auth/register", { method: "POST", json: { code, username, password } }),
     accounts: () => call("/api/accounts"),
