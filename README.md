@@ -324,6 +324,10 @@ Batonbox 专注于轻量的私有文件直链，以及「人 ↔ AI Agent」之�
 - [Cursor MCP](https://cursor.com/docs/mcp)
 - [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
+## 致谢
+
+感谢 [LINUX DO](https://linux.do) 社区的交流与支持，以及提供的 LINUX DO Connect 认证服务。
+
 ## License
 
 [MIT](LICENSE)

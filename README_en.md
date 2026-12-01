@@ -324,6 +324,10 @@ Use only in compliance with applicable law, Cloudflare's service terms, and thir
 - [Cursor MCP](https://cursor.com/docs/mcp)
 - [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
+## Acknowledgments
+
+Thanks to the [LINUX DO](https://linux.do) community for discussion and support, and for providing LINUX DO Connect authentication.
+
 ## License
 
 [MIT](LICENSE)
