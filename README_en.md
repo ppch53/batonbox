@@ -104,8 +104,24 @@ After deployment:
 
 1. If you want a custom domain, bind the final domain and set `PUBLIC_BASE_URL` before opening the site.
 2. Open the assigned workers.dev address (or custom domain). The first visit shows the setup wizard; enter `SETUP_TOKEN` to create the administrator passkey, then sign in with that passkey.
-3. Optionally enable Google login: fill `GOOGLE_CLIENT_ID` and `ALLOWED_EMAILS` in vars, then run `npx wrangler secret put GOOGLE_CLIENT_SECRET` (see the Google OAuth notes below).
-4. Optionally enable Linux.do login: fill `LINUXDO_CLIENT_ID` and `ALLOWED_LINUXDO_IDS` in vars, then run `npx wrangler secret put LINUXDO_CLIENT_SECRET` (see the Linux.do notes below).
+3. Optionally enable Google login: set `GOOGLE_CLIENT_ID` and `ALLOWED_EMAILS` in `vars`, and set the secret `GOOGLE_CLIENT_SECRET` (see the Google OAuth notes below).
+4. Optionally enable Linux.do login: set `LINUXDO_CLIENT_ID` and `ALLOWED_LINUXDO_IDS` in `vars`, and set the secret `LINUXDO_CLIENT_SECRET` (see the Linux.do notes below).
+
+> [!TIP]
+> Optional OAuth variables and secrets can be set either with `npx wrangler secret put` or directly in the Cloudflare dashboard under **Workers & Pages → your Worker → Settings → Variables and Secrets**, with no CLI required.
+
+### Deploy with an AI Agent
+
+If you use a coding agent such as Claude Code, Codex, or Cursor with Wrangler logged in, you can hand the repository directly to the agent. [`AGENTS.md`](AGENTS.md) documents the high-level flow and guardrails. Example prompt:
+
+> Clone `https://github.com/ppch53/batonbox` and deploy it to my Cloudflare account following `AGENTS.md`.
+
+High-level flow (the agent handles exact CLI details):
+
+1. Confirm three choices with you first: R2 is enabled in Cloudflare, whether to bind a custom domain, and which login method(s) to enable (passkey by default; optional Google / Linux.do).
+2. Check Wrangler auth, create or reuse R2 / D1 / KV resources, and store live bindings/vars in the git-ignored `wrangler.local.jsonc` without touching the template `wrangler.jsonc`.
+3. Configure required secrets (letting you enter third-party OAuth secrets in the Cloudflare dashboard or your own terminal), apply remote D1 migrations, and deploy.
+4. Verify `/api/health`, then return the site URL, first-login steps, and MCP endpoint (`https://<domain>/mcp`).
 
 ### Manual deployment
 
@@ -157,6 +173,7 @@ After going live, verify login, R2 upload, direct-link download in a private/inc
 | `sdk/client.js` | Frontend SDK matching the browser implementation |
 | `migrations/` | D1 schema migrations (`wrangler d1 migrations apply`) |
 | `API.md` | API and data conventions |
+| `AGENTS.md` | High-level deployment flow and guardrails for AI agents |
 | `TEST_REPORT.md` | Automated-test and browser acceptance record |
 
 The download hostname is bound to the **Worker**. The R2 bucket remains private, and every download passes through the Worker so expiry and count policies can be enforced. The frontend, API, and download paths share the same domain.
@@ -219,7 +236,7 @@ Lite accounts are convenient for temporary file transfer on another computer, or
 
 ## Agent file handoff (MCP)
 
-In a client supporting remote MCP and OAuth, add `https://files.example.com/mcp`, choose Streamable HTTP, and sign in as an administrator (Google or passkey). The authorization page chooses one file folder plus read, upload, and collaboration read/write permissions. The input lists existing folder candidates for the current account. Two agents can hand off files by entering the same folder name. Folder matching is exact; empty authorizes only ungrouped files. The account menu in the file list can inspect and revoke each agent grant.
+In a client supporting remote MCP and OAuth, add `https://files.example.com/mcp`, choose Streamable HTTP, and sign in as an administrator (passkey, Google, or Linux.do). The authorization page chooses one file folder plus read, upload, and collaboration read/write permissions. The input lists existing folder candidates for the current account. Two agents can hand off files by entering the same folder name. Folder matching is exact; empty authorizes only ungrouped files. The account menu in the file list can inspect and revoke each agent grant.
 
 | MCP tool | Operation |
 |---|---|

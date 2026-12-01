@@ -104,8 +104,24 @@ Cloudflare 会复制仓库、创建 R2 桶、D1 数据库和 KV 命名空间，�
 
 1. 如需自定义域名：先绑定最终域名并设置 `PUBLIC_BASE_URL`，再打开站点。
 2. 打开分配的 workers.dev（或自定义域名）地址。首次访问会出现设置向导，输入 `SETUP_TOKEN` 创建管理员通行密钥，之后用通行密钥登录。
-3. 可选：启用 Google 登录——在 vars 中填写 `GOOGLE_CLIENT_ID` 和 `ALLOWED_EMAILS`，并执行 `npx wrangler secret put GOOGLE_CLIENT_SECRET`（见下文 Google OAuth 说明）。
-4. 可选：启用 Linux.do 登录——在 vars 中填写 `LINUXDO_CLIENT_ID` 和 `ALLOWED_LINUXDO_IDS`，并执行 `npx wrangler secret put LINUXDO_CLIENT_SECRET`（见下文 Linux.do 登录说明）。
+3. 可选：启用 Google 登录——在 `vars` 中填写 `GOOGLE_CLIENT_ID` 和 `ALLOWED_EMAILS`，并设置 Secret `GOOGLE_CLIENT_SECRET`（见下文 Google OAuth 说明）。
+4. 可选：启用 Linux.do 登录——在 `vars` 中填写 `LINUXDO_CLIENT_ID` 和 `ALLOWED_LINUXDO_IDS`，并设置 Secret `LINUXDO_CLIENT_SECRET`（见下文 Linux.do 登录说明）。
+
+> [!TIP]
+> 可选的 OAuth 变量和 Secrets 既可以用 `npx wrangler secret put` 设置，也可以直接在 Cloudflare 网页控制台的 **Workers 和 Pages → 你的 Worker → 设置 → 变量和机密** 中添加，无需命令行。
+
+### 让 AI Agent 帮你部署
+
+如果本机装有 Claude Code、Codex、Cursor 等 Coding Agent 且已登录 Wrangler，可以直接把仓库交给它完成部署，仓库根目录的 [`AGENTS.md`](AGENTS.md) 已写好大致流程与避坑约束。可直接发送：
+
+> 把 `https://github.com/ppch53/batonbox` 克隆下来，按 `AGENTS.md` 帮我部署到我的 Cloudflare 账号。
+
+大致流程（Agent 自行决定具体命令细节）：
+
+1. 先向你确认 3 件事：是否已在控制台开通 R2、是否绑定自定义域名、需要启用哪些登录方式（默认通行密钥，可选 Google / Linux.do）。
+2. 检查 Wrangler 登录态，创建或复用 R2 / D1 / KV 资源，把真实配置写入已被 git 忽略的 `wrangler.local.jsonc`（不污染公开模板 `wrangler.jsonc`）。
+3. 写入所需 Secrets（第三方 OAuth Secret 优先由你在 Cloudflare 网页控制台或本机终端自行输入），执行远程 D1 迁移并部署。
+4. 核对 `/api/health` 正常后，把站点地址、首次登录指引和 MCP 地址 `https://<域名>/mcp` 交给你。
 
 ### 手动部署
 
@@ -157,6 +173,7 @@ npx wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc && npx wran
 | `sdk/client.js` | 与浏览器版本一致的前端调用 SDK |
 | `migrations/` | D1 结构迁移（`wrangler d1 migrations apply`） |
 | `API.md` | 接口与数据约定 |
+| `AGENTS.md` | 给 AI Agent 阅读的大致部署流程与开发约束 |
 | `TEST_REPORT.md` | 自动测试和浏览器验收记录 |
 
 下载域名绑定 **Worker**。R2 桶保持私有，所有下载经过 Worker 才能执行有效期和次数限制。前端、API 与下载路径使用同一个域名。
