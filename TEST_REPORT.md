@@ -5,6 +5,7 @@
 - `npm run check` 和 120 项默认测试通过（0 失败，Node.js 22.23.4）。默认测试包含 11 项 Linux.do 后端 / workerd 覆盖：授权参数与 PKCE、state Cookie、回调错误、白名单与数字 Connect ID、会话续期和失效、通行密钥共存、MCP 主体校验、账号禁言/未激活、上游响应校验，以及从 `/agent/authorize` 到 OAuth consent、PKCE 换证和 `/mcp tools/list` 的闭环。workerd 撤销测试使用 Miniflare 持久资源并在 `setOptions()` 重配后复查，既有会话 Cookie 和 MCP bearer token 分别返回 401/403。
 - 本机 Chrome headless 浏览器套件全部通过：`npm run test:agent-ui`、`npm run test:canonical-ui`、`npm run test:clipboard-ui`、`npm run test:history-ui`、`npm run test:passkey-ui`、`npm run test:linuxdo-ui`。Linux.do 套件覆盖唯一登录方式直达、Google/Linux.do 选择器、`next` 回跳、特殊分组名、注册后三按钮共存和 Linux.do 通行密钥登录、错误文案纯文本展示、规范域名跳转，以及非规范主机直开授权时不写 Cookie。审查截图生成在 `.wrangler/qa/linuxdo-login-desktop.png`、`.wrangler/qa/linuxdo-login-mobile.png`、`.wrangler/qa/linuxdo-account-mobile.png`。
 - `npx wrangler deploy --dry-run --outdir dist` 通过（Wrangler 4.156.2，使用仓库中的占位绑定 ID），新 `LINUXDO_CLIENT_ID` / `ALLOWED_LINUXDO_IDS` vars 可解析。
+- 复审补修（Node.js 24.22.3）：SDK 的 `linuxdoLogin(params, origin)` 已与网页客户端对齐。新增 2 项客户端回归测试，覆盖无参数兼容、默认 base、规范域名、Agent 授权 `next` 和带特殊字符的分组；`npm run check`、122 项默认测试（0 失败）及 Wrangler dry-run 通过。中英文 README 改为从 Connect 用户信息响应获取白名单 ID，并注明论坛编号的对应关系尚未核实。
 - 本轮自动测试和浏览器验收中的 Linux.do Connect 与 Google 上游均为受控模拟。尚未验证真实 Linux.do Connect 在 Cloudflare Workers 上的行为；生产验收仍需检查 Connect 应用回调、真实白名单 ID、真实论坛状态和 Workers Logs。
 
 ## v2.2.1 · 2026-11-22

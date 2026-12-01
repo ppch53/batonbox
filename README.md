@@ -127,7 +127,11 @@ npm run deploy                           # 先执行 D1 迁移，再部署 Worke
 
 可选 Google 登录：在 `vars` 填写 `GOOGLE_CLIENT_ID`、`ALLOWED_EMAILS`，执行 `npx wrangler secret put GOOGLE_CLIENT_SECRET`。OAuth 客户端类型为 **Web 应用**，授权重定向 URI 精确填写 `https://files.example.com/api/auth/google/callback`，只请求 `openid email profile`。自定义域名需要在 `wrangler.jsonc` 增加 `"routes": [{ "pattern": "files.example.com", "custom_domain": true }]` 并设置 `PUBLIC_BASE_URL`；计划使用自定义域名时，请在首次打开站点创建管理员通行密钥之前完成绑定（通行密钥按创建时的域名校验）。
 
-可选 Linux.do 登录：在 <https://connect.linux.do> 的「我的应用接入 → 申请新接入」创建应用，回调地址精确填写 `https://files.example.com/api/auth/linuxdo/callback`。在 `vars` 填写 `LINUXDO_CLIENT_ID` 和 `ALLOWED_LINUXDO_IDS`，执行 `npx wrangler secret put LINUXDO_CLIENT_SECRET`。白名单填写数字 Connect 用户 ID，多个用英文逗号分隔；可先在 `https://linux.do/u/<用户名>.json` 查看 `user.id`，用未加入白名单的 Linux.do 账号登录时，页面也会显示该账号的 Connect ID，以它为准。Linux.do 管理员与 Google 管理员一样拥有完整管理权限。登录必须使用与注册回调一致的规范域名（`PUBLIC_BASE_URL`），其他主机名会被拒绝。把 ID 移出白名单会立即使该账号的会话、通行密钥和 Agent（MCP）访问失效。论坛状态（未激活 / 禁言）只在 Linux.do 登录时检查；禁言期间不能用 Linux.do 登录，但已登记的通行密钥仍可使用。Batonbox 不保存 Linux.do 令牌。
+可选 Linux.do 登录：在 <https://connect.linux.do> 的「我的应用接入 → 申请新接入」创建应用，回调地址精确填写 `https://files.example.com/api/auth/linuxdo/callback`。在 `vars` 填写 `LINUXDO_CLIENT_ID` 和 `ALLOWED_LINUXDO_IDS`，执行 `npx wrangler secret put LINUXDO_CLIENT_SECRET`。
+
+**获取白名单 ID**：只使用 Connect OAuth 用户信息接口 `https://connect.linux.do/api/user` 返回的 `id`，多个 ID 用英文逗号分隔。首次配置时，先按 [Connect 官方授权码流程](https://wiki.linux.do/Community/LinuxDoConnect) 完成本人授权，在服务端换取访问令牌，再以 `Authorization: Bearer <access_token>` 请求该接口，读取并核对 `id` 后填入 `ALLOWED_LINUXDO_IDS`；令牌仅用于这次读取，不写入配置或日志。论坛用户页及 `https://linux.do/u/<用户名>.json` 的编号与 Connect ID 是否一致尚未核实，不能将它们直接填入管理员白名单。站点已有有效白名单时，未获授权的账号完成本人 Connect 授权后，Batonbox 的拒绝提示也会显示该接口返回的 Connect ID。白名单为空或无效时，Linux.do 登录入口保持关闭。
+
+Linux.do 管理员与 Google 管理员一样拥有完整管理权限。登录必须使用与注册回调一致的规范域名（`PUBLIC_BASE_URL`），其他主机名会被拒绝。把 ID 移出白名单会立即使该账号的会话、通行密钥和 Agent（MCP）访问失效。论坛状态（未激活 / 禁言）只在 Linux.do 登录时检查；禁言期间不能用 Linux.do 登录，但已登记的通行密钥仍可使用。Batonbox 不保存 Linux.do 令牌。
 
 ### 从旧版本升级
 

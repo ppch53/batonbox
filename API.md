@@ -129,7 +129,7 @@ expiresAt、ttlSeconds、extendSeconds 三选一，可与次数设置和清零�
 
 Google / Linux.do 登录必须通过页面导航启动，不要用 fetch 获取授权页面。成功后 HttpOnly Cookie 自动保存，首页重新读取 session。失败后回到 `/?login_error=错误码`，例如 ACCOUNT_NOT_ALLOWED / OAUTH_STATE_INVALID / GOOGLE_LOGIN_CANCELLED，或 LINUXDO_ACCOUNT_NOT_ALLOWED（可带数字 `linuxdo_id`）/ LINUXDO_ACCOUNT_INACTIVE / LINUXDO_LOGIN_CANCELLED / LINUXDO_TOKEN_FAILED / LINUXDO_USERINFO_FAILED / LINUXDO_CODE_MISSING / LINUXDO_USE_CANONICAL_ORIGIN。前端显示对应中文提示。
 
-Linux.do 会话用户形如 `{ sub: "linuxdo:<id>", provider: "linuxdo", username, name, epoch }`，不包含 email。SDK 的 `linuxdoLogin()` 与 `login()` 一样执行整页导航。
+Linux.do 会话用户形如 `{ sub: "linuxdo:<id>", provider: "linuxdo", username, name, epoch }`，不包含 email。浏览器客户端和 SDK 均提供 `linuxdoLogin(params = {}, origin = base)`，执行整页导航：`params` 可携带 `next` 或 `view`/`folder`，`origin` 可传入 `/api/session` 返回的 `canonicalOrigin`。例如 `client.linuxdoLogin({ next: "/agent/grants" }, session.canonicalOrigin)` 会从规范域名发起登录并保留回跳目标；无参数调用继续使用客户端的 base。
 
 Cookie、Google Client Secret、Linux.do Client Secret、Session Secret 和自动化 API 令牌不写入 localStorage。浏览器本地只保存主题选择。
 
